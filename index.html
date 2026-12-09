@@ -1,0 +1,425 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101e2b">
+    <meta name="description" content="Discover Christmas lights in Zanesville and surrounding communities. A free community project by MiG Media.">
+    <title>Merry &amp; Bright</title>
+
+    <style>
+        :root {
+            --midnight: #101e2b;
+            --evergreen: #254b3e;
+            --gold: #d9bd83;
+            --snow: #f5ecd9;
+            --frost: #b8c8d3;
+            --border: #354653;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(
+                ellipse at top,
+                #203748 0%,
+                var(--midnight) 65%
+            );
+            color: var(--snow);
+            font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.6;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 760px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            font-family: Georgia, serif;
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        .snowflake {
+            color: var(--gold);
+            margin-right: 8px;
+        }
+
+        .season {
+            color: var(--frost);
+            font-size: 13px;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 42px 0 32px;
+        }
+
+        .lights {
+            display: flex;
+            justify-content: center;
+            gap: 17px;
+            margin-bottom: 30px;
+        }
+
+        .lights span {
+            width: 7px;
+            height: 11px;
+            border-radius: 50%;
+            background: var(--gold);
+            box-shadow: 0 0 12px var(--gold);
+        }
+
+        .lights span:nth-child(3n) {
+            background: #b8d9ed;
+            box-shadow: 0 0 12px #b8d9ed;
+        }
+
+        h1 {
+            font-family: Georgia, serif;
+            font-size: clamp(40px, 9vw, 68px);
+            font-weight: normal;
+            line-height: 1.2;
+            margin: 0 0 12px;
+        }
+
+        .tagline {
+            color: var(--gold);
+            font-size: 18px;
+            margin: 0 0 8px;
+        }
+
+        .location {
+            color: var(--frost);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: grid;
+            gap: 14px;
+        }
+
+        .action {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            width: 100%;
+            padding: 22px;
+            border: 1px solid #516573;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.025);
+            color: var(--snow);
+            text-align: left;
+            font: inherit;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .action.primary {
+            background: var(--evergreen);
+            border-color: #527566;
+        }
+
+        .action:hover {
+            background: #304d48;
+            border-color: var(--gold);
+        }
+
+        .action:focus-visible {
+            outline: 3px solid var(--gold);
+            outline-offset: 4px;
+        }
+
+        .action-icon {
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .action-content {
+            flex: 1;
+        }
+
+        .action-title {
+            display: block;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        .action-description {
+            display: block;
+            color: var(--frost);
+            font-size: 14px;
+            margin-top: 3px;
+        }
+
+        .arrow {
+            color: var(--gold);
+            font-size: 25px;
+        }
+
+        .community {
+            margin-top: 36px;
+            padding: 26px 0;
+            text-align: center;
+            border-top: 1px solid var(--border);
+        }
+
+        .community h2 {
+            font-family: Georgia, serif;
+            font-weight: normal;
+            font-size: 24px;
+            margin: 0 0 24px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .stat {
+            padding: 15px 4px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.035);
+        }
+
+        .stat-icon {
+            font-size: 24px;
+        }
+
+        .stat-number {
+            display: block;
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--gold);
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--frost);
+        }
+
+        .community-message {
+            font-family: Georgia, serif;
+            font-style: italic;
+            color: var(--frost);
+            font-size: 14px;
+            margin-top: 24px;
+        }
+
+        .notice {
+            padding: 16px;
+            margin-top: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--frost);
+            text-align: center;
+            font-size: 14px;
+        }
+
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 24px 0 10px;
+            text-align: center;
+            color: var(--frost);
+            font-size: 12px;
+        }
+
+        .credit {
+            color: var(--gold);
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 18px;
+            }
+
+            .hero {
+                padding: 32px 0 24px;
+            }
+
+            .action {
+                padding: 18px 14px;
+                gap: 12px;
+            }
+
+            .action-title {
+                font-size: 17px;
+            }
+
+            .action-description {
+                font-size: 13px;
+            }
+
+            .lights {
+                gap: 13px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <header>
+            <div class="brand">
+                <span class="snowflake">❄</span>
+                Merry &amp; Bright
+            </div>
+            <div class="season">Christmas 2026</div>
+        </header>
+
+        <main>
+            <section class="hero">
+                <div class="lights" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+
+                <h1>Merry &amp; Bright</h1>
+
+                <p class="tagline">
+                    Discover the Christmas magic around you.
+                </p>
+
+                <p class="location">
+                    Zanesville &amp; surrounding communities
+                </p>
+            </section>
+
+            <section class="actions" aria-label="Explore Merry and Bright">
+
+                <button class="action primary"
+                    onclick="comingSoon('Explore the Lights')">
+                    <span class="action-icon" aria-hidden="true">🗺️</span>
+                    <span class="action-content">
+                        <span class="action-title">
+                            Explore the Lights
+                        </span>
+                        <span class="action-description">
+                            Find your next Christmas adventure.
+                        </span>
+                    </span>
+                    <span class="arrow" aria-hidden="true">›</span>
+                </button>
+
+                <button class="action"
+                    onclick="comingSoon('Christmas From Home')">
+                    <span class="action-icon" aria-hidden="true">❄️</span>
+                    <span class="action-content">
+                        <span class="action-title">
+                            Christmas From Home
+                        </span>
+                        <span class="action-description">
+                            Enjoy the magic from wherever you are.
+                        </span>
+                    </span>
+                    <span class="arrow" aria-hidden="true">›</span>
+                </button>
+
+                <button class="action"
+                    onclick="comingSoon('Share a Display')">
+                    <span class="action-icon" aria-hidden="true">📍</span>
+                    <span class="action-content">
+                        <span class="action-title">
+                            Share a Display
+                        </span>
+                        <span class="action-description">
+                            Help make our community a little brighter.
+                        </span>
+                    </span>
+                    <span class="arrow" aria-hidden="true">›</span>
+                </button>
+
+            </section>
+
+            <div id="message" class="notice"
+                role="status" aria-live="polite">
+                Coming soon! We're getting ready to spread
+                some Christmas cheer.
+            </div>
+
+            <section class="community">
+                <h2>Together, we shine brighter.</h2>
+
+                <div class="stats">
+
+                    <div class="stat">
+                        <div class="stat-icon" aria-hidden="true">🎄</div>
+                        <span class="stat-number" id="display-count">0</span>
+                        <span class="stat-label">Displays</span>
+                    </div>
+
+                    <div class="stat">
+                        <div class="stat-icon" aria-hidden="true">❤️</div>
+                        <span class="stat-number" id="cheer-count">0</span>
+                        <span class="stat-label">Christmas Cheers</span>
+                    </div>
+
+                    <div class="stat">
+                        <div class="stat-icon" aria-hidden="true">🚗</div>
+                        <span class="stat-number" id="visit-count">0</span>
+                        <span class="stat-label">Visits</span>
+                    </div>
+
+                </div>
+
+                <p class="community-message">
+                    Big or small, every light makes our
+                    community a little brighter.
+                </p>
+            </section>
+        </main>
+
+        <footer>
+            <p>
+                A free community project by
+                <span class="credit">MiG Media</span>
+            </p>
+            <p>
+                Community-driven. Family-friendly. Always free.
+            </p>
+        </footer>
+
+    </div>
+
+    <script>
+        function comingSoon(feature) {
+            document.getElementById("message").textContent =
+                feature + " is coming soon! Check back as we get ready for Christmas.";
+        }
+    </script>
+</body>
+</html>
