@@ -1,0 +1,116 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Merry & Bright - Connection Test</title>
+
+    <style>
+        body {
+            background: #101e2b;
+            color: #f5ecd9;
+            font-family: Arial, sans-serif;
+            padding: 24px;
+        }
+
+        main {
+            max-width: 650px;
+            margin: auto;
+        }
+
+        h1 {
+            font-family: Georgia, serif;
+            color: #d9bd83;
+        }
+
+        button {
+            background: #254b3e;
+            color: #f5ecd9;
+            border: 1px solid #527566;
+            padding: 14px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        pre {
+            background: #1c3040;
+            padding: 20px;
+            border-radius: 10px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.8;
+        }
+
+        a {
+            color: #d9bd83;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+        <h1>❄ Merry & Bright</h1>
+
+        <h2>Backend Connection Test</h2>
+
+        <p>
+            Testing communication between GitHub Pages
+            and Google Apps Script.
+        </p>
+
+        <button id="test-button">
+            Run Connection Test
+        </button>
+
+        <pre id="results" role="status">Ready to test.</pre>
+
+        <a href="index.html">Return to homepage</a>
+    </main>
+
+    <script src="api.js"></script>
+
+    <script>
+        const button = document.getElementById("test-button");
+        const results = document.getElementById("results");
+
+        button.addEventListener("click", async function () {
+
+            button.disabled = true;
+            results.textContent = "Connecting to backend...";
+
+            try {
+
+                const data = await MerryBrightAPI.getStatus();
+
+                results.textContent =
+                    "✓ CONNECTION SUCCESSFUL\n\n" +
+                    "Site: " + data.site + "\n" +
+                    "Season: " + data.season + "\n" +
+                    "Coverage radius: " + data.radiusMiles +
+                    " miles\n" +
+                    "Season open: " + data.seasonOpen + "\n" +
+                    "Maintenance mode: " + data.maintenance +
+                    "\n\n" +
+                    "GitHub and Google Apps Script are communicating.";
+
+            } catch (error) {
+
+                results.textContent =
+                    "✗ CONNECTION FAILED\n\n" +
+                    error.message;
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+        });
+    </script>
+
+</body>
+</html>
