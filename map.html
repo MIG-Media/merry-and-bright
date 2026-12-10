@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -87,6 +86,8 @@
             font-weight: bold;
             cursor: pointer;
         }
+
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
 
         button:hover {
             border-color: var(--gold);
@@ -302,7 +303,7 @@
             line-height: 1.8;
         }
 
-        footer span {
+        footer a {
             color: var(--gold);
         }
 
@@ -352,6 +353,8 @@
             Show All
         </button>
 
+        <button class="secondary" id="refresh">Refresh Displays</button>
+        <a class="home-link" href="submit.html" style="padding:12px">Share a Display</a>
         <label class="filter">
             <input type="checkbox" id="hide-visited">
             Hide visited displays
@@ -366,16 +369,13 @@
         Select Find Me to enable your location.
     </div>
 
-    <div class="test-notice">
-        Development preview: all current display pins
-        are fictional test locations. Do not travel to them.
-    </div>
+    <div class="test-notice" id="data-notice" role="status">Loading displays...</div>
 
     <section class="progress">
         <div class="progress-heading">
             <h2>My Christmas Adventure</h2>
             <span class="progress-count" id="progress-count">
-                0 of 3 visited
+                —
             </span>
         </div>
 
@@ -390,59 +390,90 @@
         Please let a passenger operate the map.
         Respect private property and keep driveways clear.
         <br><br>
-        A free community project by <span>MiG Media</span>
+        A free community project by <a href="https://www.facebook.com/profile.php?id=61593930583553" target="_blank" rel="noopener noreferrer">MiG Media</a>
     </footer>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
+    <script src="api.js"></script>
     <script>
         const CENTER = [39.9403, -82.0132];
         const RADIUS = 19312.128;
-        const SEASON = "2026";
-        const STORAGE_KEY = "merryBrightVisited_" + SEASON;
-
-        // Temporary fictional test data.
-        // Replace with database results before launch.
-
-        const displays = [
-            {
-                id: "test-1",
-                name: "Test Display 1",
-                lat: 39.9470,
-                lng: -82.0190,
-                details: "Sample multicolored display",
-                test: true
-            },
-            {
-                id: "test-2",
-                name: "Test Display 2",
-                lat: 39.9630,
-                lng: -81.9980,
-                details: "Sample classic white lights",
-                test: true
-            },
-            {
-                id: "test-3",
-                name: "Test Display 3",
-                lat: 39.9280,
-                lng: -82.0290,
-                details: "Sample musical display",
-                test: true
-            }
-        ];
-
+        let STORAGE_KEY = "";
+        let CHEER_KEY = "";
+        let displays = [];
         let visited = new Set();
+        let cheered = new Set();
+        let loaded = false;
+        let loading = false;
+        let pending = new Set();
 
-        try {
-            const saved = JSON.parse(
-                localStorage.getItem(STORAGE_KEY) || "[]"
-            );
+        function readSet(key) {
+            try {
+                const value = JSON.parse(localStorage.getItem(key) || "[]");
+                return new Set(Array.isArray(value) ? value : []);
+            } catch (error) { return new Set(); }
+        }
 
-            if (Array.isArray(saved)) {
-                visited = new Set(saved);
+        function saveCheers() {
+            try { localStorage.setItem(CHEER_KEY, JSON.stringify([...cheered])); }
+            catch (error) { setStatus("Cheer history cannot be saved on this browser."); }
+        }
+
+        function notice(text) {
+            const el = document.getElementById("data-notice");
+            el.textContent = text;
+            el.hidden = !text;
+        }
+
+        function formatTime(value) {
+            const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value));
+            if (!match) return "";
+            const hour = Number(match[1]);
+            return (hour % 12 || 12) + ":" + match[2] + (hour < 12 ? " AM" : " PM");
+        }
+
+        function describe(row) {
+            const parts = Array.isArray(row.features) ? row.features.slice() : String(row.features || "").split("|").map(x => x.trim()).filter(Boolean);
+            const start = formatTime(row.startTime);
+            const end = formatTime(row.endTime);
+            if (start || end) parts.push(start && end ? start + " – " + end : start ? "On at " + start : "Off at " + end);
+            if (row.radioFrequency) parts.push(String(row.radioFrequency));
+            return parts.join(" • ") || "Christmas light display";
+        }
+
+        async function loadDisplays() {
+            if (loading || pending.size) return;
+            loading = true;
+            document.getElementById("refresh").disabled = true;
+            loaded = false;
+            displays = [];
+            renderDisplays();
+            notice("Loading displays...");
+            try {
+                const status = await MerryBrightAPI.getStatus();
+                if (status.maintenance || !status.seasonOpen) {
+                    notice(status.maintenance ? "We're getting ready to spread some Christmas cheer! Please check back soon." : "The Christmas season has ended. See you next year!");
+                    return;
+                }
+                STORAGE_KEY = "merryBrightVisited_" + status.season;
+                CHEER_KEY = "merryBrightCheered_" + status.season;
+                visited = readSet(STORAGE_KEY);
+                cheered = readSet(CHEER_KEY);
+                const result = await MerryBrightAPI.getDisplays();
+                if (!Array.isArray(result.displays)) throw new Error("Invalid display response.");
+                displays = result.displays.filter(row => row.id && row.address && row.lat != null && row.lng != null && row.lat !== "" && row.lng !== "" && Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.lng))).map(row => ({
+                    id: String(row.id), name: String(row.address), lat: Number(row.lat), lng: Number(row.lng), details: describe(row), cheerCount: Math.max(0, Number(row.cheerCount) || 0), visitCount: Math.max(0, Number(row.visitCount) || 0)
+                }));
+                loaded = true;
+                notice(displays.length ? "" : "No displays have been shared yet. Be the first to share one!");
+            } catch (error) {
+                notice("Unable to load displays. Please try Refresh Displays.");
+            } finally {
+                loading = false;
+                document.getElementById("refresh").disabled = false;
+                renderDisplays();
             }
-        } catch (error) {
-            console.warn("Visit history unavailable.");
         }
 
         let userLocation = null;
@@ -534,31 +565,24 @@
                 toggleVisited(display.id);
             });
 
-            content.append(title, details, visitButton);
+            const counts = document.createElement("div");
+            counts.className = "popup-details";
+            counts.textContent = "❤️ " + display.cheerCount + " cheers • 🚗 " + display.visitCount + " visits";
+            const cheerButton = document.createElement("button");
+            cheerButton.className = "popup-button";
+            cheerButton.textContent = cheered.has(display.id) ? "❤️ Cheer given" : "❤️ Give Christmas Cheer";
+            cheerButton.disabled = cheered.has(display.id) || pending.has(display.id);
+            visitButton.disabled = pending.has(display.id);
+            cheerButton.addEventListener("click", () => giveCheer(display.id));
+            content.append(title, details, counts, cheerButton, visitButton);
 
-            if (!display.test) {
-                const directions = document.createElement("a");
-                directions.className = "directions";
-                directions.textContent = "Get Directions";
-
-                directions.href =
-                    "https://www.google.com/maps/dir/?api=1" +
-                    "&destination=" +
-                    encodeURIComponent(
-                        display.lat + "," + display.lng
-                    ) +
-                    "&travelmode=driving";
-
-                directions.target = "_blank";
-                directions.rel = "noopener noreferrer";
-
-                content.appendChild(directions);
-            } else {
-                const notice = document.createElement("p");
-                notice.textContent =
-                    "Test location only. Navigation disabled.";
-                content.appendChild(notice);
-            }
+            const directions = document.createElement("a");
+            directions.className = "directions";
+            directions.textContent = "Get Directions";
+            directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(display.lat + "," + display.lng) + "&travelmode=driving";
+            directions.target = "_blank";
+            directions.rel = "noopener noreferrer";
+            content.appendChild(directions);
 
             return content;
         }
@@ -637,27 +661,62 @@
             if (!list.children.length) {
                 const empty = document.createElement("p");
                 empty.textContent =
-                    "No displays match your current filter.";
+                    !loaded ? "" : displays.length ? "No displays match your current filter." : "No displays yet.";
                 list.appendChild(empty);
             }
 
             updateProgress();
         }
 
-        function toggleVisited(id) {
+        function reopen(id) {
+            renderDisplays();
+            const marker = markers.get(id);
+            if (marker) marker.openPopup();
+        }
+
+        async function giveCheer(id) {
+            if (!loaded || pending.has(id) || cheered.has(id)) return;
+            const display = displays.find(d => d.id === id);
+            if (!display) return;
+            pending.add(id);
+            reopen(id);
+            try {
+                const result = await MerryBrightAPI.cheerDisplay(id);
+                display.cheerCount = result.count;
+                cheered.add(id);
+                saveCheers();
+                setStatus(result.message || "Thank you for spreading Christmas cheer!");
+            } catch (error) {
+                setStatus("Cheer not confirmed: " + error.message);
+            } finally {
+                pending.delete(id);
+                reopen(id);
+            }
+        }
+
+        async function toggleVisited(id) {
+            if (!loaded || pending.has(id)) return;
+            const display = displays.find(d => d.id === id);
+            if (!display) return;
             if (visited.has(id)) {
                 visited.delete(id);
-            } else {
-                visited.add(id);
+                saveVisited();
+                reopen(id);
+                return;
             }
-
+            visited.add(id);
             saveVisited();
-            renderDisplays();
-
-            const marker = markers.get(id);
-
-            if (marker) {
-                marker.openPopup();
+            pending.add(id);
+            reopen(id);
+            try {
+                const result = await MerryBrightAPI.visitDisplay(id);
+                display.visitCount = result.count;
+                setStatus(result.message || "Visit recorded!");
+            } catch (error) {
+                setStatus("Personal visit saved locally; community count not confirmed. Undo and mark visited again to retry.");
+            } finally {
+                pending.delete(id);
+                reopen(id);
             }
         }
 
@@ -670,7 +729,7 @@
 
             document.getElementById("progress-count")
                 .textContent =
-                    count + " of " + total + " visited";
+                    loaded ? count + " of " + total + " visited" : "—";
 
             document.getElementById("progress-fill")
                 .style.width =
@@ -775,6 +834,10 @@
         }
 
         function nearestUnvisited() {
+            if (!loaded || !displays.length) {
+                setStatus(loaded ? "No displays have been shared yet." : "Displays are currently unavailable.");
+                return;
+            }
             if (!userLocation) {
                 findMe();
                 setStatus(
@@ -879,10 +942,12 @@
                 }
 
                 setStatus("Select Find Me to resume location.");
+                loadDisplays();
             }
         });
 
-        renderDisplays();
+        document.getElementById("refresh").addEventListener("click", loadDisplays);
+        loadDisplays();
     </script>
 
 </body>
