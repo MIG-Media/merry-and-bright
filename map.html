@@ -1,0 +1,889 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101e2b">
+    <title>Explore the Lights | Merry &amp; Bright</title>
+
+    <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        :root {
+            --midnight: #101e2b;
+            --evergreen: #254b3e;
+            --gold: #d9bd83;
+            --snow: #f5ecd9;
+            --frost: #b8c8d3;
+            --border: #354653;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--midnight);
+            color: var(--snow);
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            color: var(--snow);
+            font-family: Georgia, serif;
+            font-size: 21px;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .home-link {
+            color: var(--gold);
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .intro {
+            padding: 18px 20px 12px;
+        }
+
+        h1 {
+            font-family: Georgia, serif;
+            font-weight: normal;
+            font-size: 28px;
+            margin: 0 0 6px;
+        }
+
+        .subtitle {
+            color: var(--frost);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px 20px 14px;
+        }
+
+        button {
+            background: var(--evergreen);
+            color: var(--snow);
+            border: 1px solid #527566;
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            border-color: var(--gold);
+        }
+
+        button:focus-visible,
+        a:focus-visible,
+        input:focus-visible {
+            outline: 3px solid var(--gold);
+            outline-offset: 3px;
+        }
+
+        button.secondary {
+            background: transparent;
+            border-color: #516573;
+        }
+
+        .filter {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .filter input {
+            accent-color: var(--evergreen);
+            width: 18px;
+            height: 18px;
+        }
+
+        #map {
+            width: 100%;
+            height: 58vh;
+            height: 58dvh;
+            min-height: 300px;
+            background: #dce4e8;
+        }
+
+        .map-section {
+            position: relative;
+        }
+
+        .status {
+            padding: 12px 20px;
+            color: var(--frost);
+            font-size: 13px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .progress {
+            padding: 20px;
+            max-width: 800px;
+            margin: auto;
+        }
+
+        .progress-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+
+        .progress-heading h2 {
+            font-family: Georgia, serif;
+            font-size: 21px;
+            font-weight: normal;
+            margin: 0;
+        }
+
+        .progress-count {
+            font-size: 14px;
+            color: var(--gold);
+        }
+
+        .progress-track {
+            height: 8px;
+            border-radius: 10px;
+            background: var(--border);
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0;
+            background: #76ae8c;
+            border-radius: 10px;
+        }
+
+        .display-list {
+            max-width: 800px;
+            margin: auto;
+            padding: 0 20px 20px;
+        }
+
+        .display-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .display-card.visited {
+            opacity: 0.65;
+        }
+
+        .display-icon {
+            font-size: 25px;
+        }
+
+        .display-info {
+            flex: 1;
+        }
+
+        .display-name {
+            font-weight: bold;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .display-details {
+            font-size: 12px;
+            color: var(--frost);
+        }
+
+        .display-card button {
+            padding: 9px 12px;
+            font-size: 12px;
+        }
+
+        .tree-marker {
+            width: 38px;
+            height: 38px;
+            border-radius: 50% 50% 50% 8px;
+            background: #254b3e;
+            border: 2px solid #f5ecd9;
+            transform: rotate(-45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px #0005;
+        }
+
+        .tree-marker span {
+            transform: rotate(45deg);
+            font-size: 21px;
+        }
+
+        .tree-marker.visited {
+            background: #707b80;
+        }
+
+        .leaflet-popup-content-wrapper,
+        .leaflet-popup-tip {
+            background: var(--midnight);
+            color: var(--snow);
+        }
+
+        .leaflet-popup-content {
+            min-width: 180px;
+            line-height: 1.5;
+        }
+
+        .popup-title {
+            font-size: 17px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .popup-details {
+            color: var(--frost);
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .popup-button {
+            width: 100%;
+            margin-top: 6px;
+        }
+
+        .leaflet-popup-content a.directions {
+            display: block;
+            background: var(--evergreen);
+            color: var(--snow);
+            text-decoration: none;
+            text-align: center;
+            padding: 10px;
+            margin-top: 8px;
+            border-radius: 8px;
+        }
+
+        .test-notice {
+            margin: 12px 20px;
+            padding: 12px;
+            border: 1px solid #756644;
+            border-radius: 8px;
+            color: var(--gold);
+            font-size: 13px;
+            text-align: center;
+        }
+
+        footer {
+            text-align: center;
+            color: var(--frost);
+            font-size: 12px;
+            border-top: 1px solid var(--border);
+            padding: 20px;
+            line-height: 1.8;
+        }
+
+        footer span {
+            color: var(--gold);
+        }
+
+        @media (max-width: 480px) {
+            header {
+                padding: 14px;
+            }
+
+            .intro,
+            .toolbar {
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+
+            .toolbar button {
+                flex: 1;
+                font-size: 13px;
+            }
+
+            .filter {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <a class="brand" href="index.html">
+            ❄ Merry &amp; Bright
+        </a>
+        <a class="home-link" href="index.html">Home</a>
+    </header>
+
+    <section class="intro">
+        <h1>Explore the Lights</h1>
+        <p class="subtitle">
+            Your next Christmas adventure awaits.
+        </p>
+    </section>
+
+    <div class="toolbar">
+        <button id="find-me">📍 Find Me</button>
+        <button id="nearest">🎄 Nearest Unvisited</button>
+        <button class="secondary" id="show-all">
+            Show All
+        </button>
+
+        <label class="filter">
+            <input type="checkbox" id="hide-visited">
+            Hide visited displays
+        </label>
+    </div>
+
+    <div class="map-section">
+        <div id="map" aria-label="Christmas lights map"></div>
+    </div>
+
+    <div class="status" id="status" role="status">
+        Select Find Me to enable your location.
+    </div>
+
+    <div class="test-notice">
+        Development preview: all current display pins
+        are fictional test locations. Do not travel to them.
+    </div>
+
+    <section class="progress">
+        <div class="progress-heading">
+            <h2>My Christmas Adventure</h2>
+            <span class="progress-count" id="progress-count">
+                0 of 3 visited
+            </span>
+        </div>
+
+        <div class="progress-track">
+            <div id="progress-fill"></div>
+        </div>
+    </section>
+
+    <section class="display-list" id="display-list"></section>
+
+    <footer>
+        Please let a passenger operate the map.
+        Respect private property and keep driveways clear.
+        <br><br>
+        A free community project by <span>MiG Media</span>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        const CENTER = [39.9403, -82.0132];
+        const RADIUS = 19312.128;
+        const SEASON = "2026";
+        const STORAGE_KEY = "merryBrightVisited_" + SEASON;
+
+        // Temporary fictional test data.
+        // Replace with database results before launch.
+
+        const displays = [
+            {
+                id: "test-1",
+                name: "Test Display 1",
+                lat: 39.9470,
+                lng: -82.0190,
+                details: "Sample multicolored display",
+                test: true
+            },
+            {
+                id: "test-2",
+                name: "Test Display 2",
+                lat: 39.9630,
+                lng: -81.9980,
+                details: "Sample classic white lights",
+                test: true
+            },
+            {
+                id: "test-3",
+                name: "Test Display 3",
+                lat: 39.9280,
+                lng: -82.0290,
+                details: "Sample musical display",
+                test: true
+            }
+        ];
+
+        let visited = new Set();
+
+        try {
+            const saved = JSON.parse(
+                localStorage.getItem(STORAGE_KEY) || "[]"
+            );
+
+            if (Array.isArray(saved)) {
+                visited = new Set(saved);
+            }
+        } catch (error) {
+            console.warn("Visit history unavailable.");
+        }
+
+        let userLocation = null;
+        let userMarker = null;
+        let accuracyCircle = null;
+        let watchId = null;
+
+        const markers = new Map();
+
+        const map = L.map("map", {
+            zoomControl: true
+        }).setView(CENTER, 12);
+
+        // Map provider can be replaced later.
+
+        L.tileLayer(
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+                attribution:
+                    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }
+        ).addTo(map);
+
+        const coverage = L.circle(CENTER, {
+            radius: RADIUS,
+            color: "#254b3e",
+            weight: 2,
+            dashArray: "6 8",
+            fillColor: "#254b3e",
+            fillOpacity: 0.025,
+            interactive: false
+        }).addTo(map);
+
+        const displayLayer = L.layerGroup().addTo(map);
+
+        function setStatus(message) {
+            document.getElementById("status").textContent =
+                message;
+        }
+
+        function saveVisited() {
+            try {
+                localStorage.setItem(
+                    STORAGE_KEY,
+                    JSON.stringify([...visited])
+                );
+            } catch (error) {
+                setStatus(
+                    "Visit history cannot be saved on this browser."
+                );
+            }
+        }
+
+        function makeIcon(isVisited) {
+            return L.divIcon({
+                className: "",
+                html:
+                    '<div class="tree-marker ' +
+                    (isVisited ? "visited" : "") +
+                    '"><span>' +
+                    (isVisited ? "✓" : "🎄") +
+                    "</span></div>",
+                iconSize: [38, 38],
+                iconAnchor: [19, 38],
+                popupAnchor: [0, -38]
+            });
+        }
+
+        function makePopup(display) {
+            const content = document.createElement("div");
+
+            const title = document.createElement("div");
+            title.className = "popup-title";
+            title.textContent = display.name;
+
+            const details = document.createElement("div");
+            details.className = "popup-details";
+            details.textContent = display.details;
+
+            const visitButton = document.createElement("button");
+            visitButton.className = "popup-button";
+
+            visitButton.textContent = visited.has(display.id)
+                ? "Undo Visited"
+                : "✓ Mark Visited";
+
+            visitButton.addEventListener("click", function () {
+                toggleVisited(display.id);
+            });
+
+            content.append(title, details, visitButton);
+
+            if (!display.test) {
+                const directions = document.createElement("a");
+                directions.className = "directions";
+                directions.textContent = "Get Directions";
+
+                directions.href =
+                    "https://www.google.com/maps/dir/?api=1" +
+                    "&destination=" +
+                    encodeURIComponent(
+                        display.lat + "," + display.lng
+                    ) +
+                    "&travelmode=driving";
+
+                directions.target = "_blank";
+                directions.rel = "noopener noreferrer";
+
+                content.appendChild(directions);
+            } else {
+                const notice = document.createElement("p");
+                notice.textContent =
+                    "Test location only. Navigation disabled.";
+                content.appendChild(notice);
+            }
+
+            return content;
+        }
+
+        function renderDisplays() {
+            displayLayer.clearLayers();
+            markers.clear();
+
+            const list = document.getElementById("display-list");
+            list.replaceChildren();
+
+            const hideVisited =
+                document.getElementById("hide-visited").checked;
+
+            displays.forEach(function (display) {
+                const isVisited = visited.has(display.id);
+
+                if (hideVisited && isVisited) {
+                    return;
+                }
+
+                const marker = L.marker(
+                    [display.lat, display.lng],
+                    {
+                        icon: makeIcon(isVisited),
+                        title: display.name
+                    }
+                );
+
+                marker.bindPopup(makePopup(display));
+                marker.addTo(displayLayer);
+                markers.set(display.id, marker);
+
+                const card = document.createElement("div");
+                card.className =
+                    "display-card" +
+                    (isVisited ? " visited" : "");
+
+                const icon = document.createElement("span");
+                icon.className = "display-icon";
+                icon.textContent = isVisited ? "✓" : "🎄";
+
+                const info = document.createElement("div");
+                info.className = "display-info";
+
+                const name = document.createElement("div");
+                name.className = "display-name";
+                name.textContent = display.name;
+
+                const details = document.createElement("div");
+                details.className = "display-details";
+                details.textContent = display.details;
+
+                info.append(name, details);
+
+                const button = document.createElement("button");
+                button.className = "secondary";
+                button.textContent = "View on Map";
+
+                button.addEventListener("click", function () {
+                    map.setView(
+                        [display.lat, display.lng],
+                        16
+                    );
+
+                    marker.openPopup();
+
+                    document.getElementById("map")
+                        .scrollIntoView({ block: "center" });
+                });
+
+                card.append(icon, info, button);
+                list.appendChild(card);
+            });
+
+            if (!list.children.length) {
+                const empty = document.createElement("p");
+                empty.textContent =
+                    "No displays match your current filter.";
+                list.appendChild(empty);
+            }
+
+            updateProgress();
+        }
+
+        function toggleVisited(id) {
+            if (visited.has(id)) {
+                visited.delete(id);
+            } else {
+                visited.add(id);
+            }
+
+            saveVisited();
+            renderDisplays();
+
+            const marker = markers.get(id);
+
+            if (marker) {
+                marker.openPopup();
+            }
+        }
+
+        function updateProgress() {
+            const count = displays.filter(
+                display => visited.has(display.id)
+            ).length;
+
+            const total = displays.length;
+
+            document.getElementById("progress-count")
+                .textContent =
+                    count + " of " + total + " visited";
+
+            document.getElementById("progress-fill")
+                .style.width =
+                    (total ? count / total * 100 : 0) + "%";
+        }
+
+        function updateLocation(position) {
+            const firstFix = userLocation === null;
+
+            userLocation = L.latLng(
+                position.coords.latitude,
+                position.coords.longitude
+            );
+
+            const accuracy = position.coords.accuracy;
+
+            if (!userMarker) {
+                userMarker = L.circleMarker(userLocation, {
+                    radius: 8,
+                    color: "#ffffff",
+                    weight: 3,
+                    fillColor: "#4285f4",
+                    fillOpacity: 1
+                }).addTo(map);
+
+                userMarker.bindTooltip("Your location");
+
+                accuracyCircle = L.circle(userLocation, {
+                    radius: accuracy,
+                    color: "#4285f4",
+                    weight: 1,
+                    fillColor: "#4285f4",
+                    fillOpacity: 0.12,
+                    interactive: false
+                }).addTo(map);
+            } else {
+                userMarker.setLatLng(userLocation);
+                accuracyCircle.setLatLng(userLocation);
+                accuracyCircle.setRadius(accuracy);
+            }
+
+            if (firstFix) {
+                map.setView(userLocation, 14);
+            }
+
+            setStatus(
+                "Location active • Accuracy approximately " +
+                Math.round(accuracy * 3.28084) +
+                " feet"
+            );
+        }
+
+        function locationError(error) {
+            if (error.code === 1) {
+                setStatus(
+                    "Location permission denied. " +
+                    "You can still explore the map manually."
+                );
+            } else {
+                setStatus(
+                    "Location unavailable. Try Find Me again."
+                );
+            }
+
+            stopLocation();
+        }
+
+        function stopLocation() {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+        }
+
+        function findMe() {
+            if (!navigator.geolocation) {
+                setStatus(
+                    "Your browser does not support GPS location."
+                );
+                return;
+            }
+
+            if (userLocation) {
+                map.setView(userLocation, 15);
+            }
+
+            if (watchId !== null) {
+                return;
+            }
+
+            setStatus("Finding your location...");
+
+            watchId = navigator.geolocation.watchPosition(
+                updateLocation,
+                locationError,
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 5000,
+                    timeout: 15000
+                }
+            );
+        }
+
+        function nearestUnvisited() {
+            if (!userLocation) {
+                findMe();
+                setStatus(
+                    "Waiting for your location. " +
+                    "Select Nearest Unvisited once GPS is active."
+                );
+                return;
+            }
+
+            const available = displays.filter(
+                display => !visited.has(display.id)
+            );
+
+            if (!available.length) {
+                setStatus(
+                    "You've visited every display! Merry Christmas!"
+                );
+                return;
+            }
+
+            let nearest = null;
+            let shortest = Infinity;
+
+            available.forEach(function (display) {
+                const distance = map.distance(
+                    userLocation,
+                    [display.lat, display.lng]
+                );
+
+                if (distance < shortest) {
+                    shortest = distance;
+                    nearest = display;
+                }
+            });
+
+            if (nearest) {
+                map.setView(
+                    [nearest.lat, nearest.lng],
+                    15
+                );
+
+                const marker = markers.get(nearest.id);
+
+                if (marker) {
+                    marker.openPopup();
+                }
+
+                setStatus(
+                    "Nearest unvisited display: " +
+                    (shortest / 1609.344).toFixed(1) +
+                    " miles away in a straight line."
+                );
+            }
+        }
+
+        document.getElementById("find-me")
+            .addEventListener("click", findMe);
+
+        document.getElementById("nearest")
+            .addEventListener("click", nearestUnvisited);
+
+        document.getElementById("show-all")
+            .addEventListener("click", function () {
+                document.getElementById("hide-visited")
+                    .checked = false;
+
+                renderDisplays();
+
+                if (displays.length) {
+                    const bounds = L.latLngBounds(
+                        displays.map(
+                            display => [display.lat, display.lng]
+                        )
+                    );
+
+                    map.fitBounds(bounds, {
+                        padding: [40, 40],
+                        maxZoom: 14
+                    });
+                } else {
+                    map.fitBounds(coverage.getBounds());
+                }
+            });
+
+        document.getElementById("hide-visited")
+            .addEventListener("change", renderDisplays);
+
+        window.addEventListener("pagehide", stopLocation);
+
+        window.addEventListener("pageshow", function (event) {
+            if (event.persisted) {
+                userLocation = null;
+
+                if (userMarker) {
+                    userMarker.remove();
+                    userMarker = null;
+                }
+
+                if (accuracyCircle) {
+                    accuracyCircle.remove();
+                    accuracyCircle = null;
+                }
+
+                setStatus("Select Find Me to resume location.");
+            }
+        });
+
+        renderDisplays();
+    </script>
+
+</body>
+</html>
