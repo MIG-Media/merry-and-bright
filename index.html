@@ -288,7 +288,7 @@
                 <span class="snowflake">❄</span>
                 Merry &amp; Bright
             </div>
-            <div class="season">Christmas 2026</div>
+            <div class="season" id="season">Christmas</div>
         </header>
 
         <main>
@@ -350,7 +350,7 @@
                 </button>
 
                 <button class="action"
-                    onclick="comingSoon('Share a Display')">
+                    onclick="window.location.href='submit.html'">
                     <span class="action-icon" aria-hidden="true">📍</span>
                     <span class="action-content">
                         <span class="action-title">
@@ -378,19 +378,19 @@
 
                     <div class="stat">
                         <div class="stat-icon" aria-hidden="true">🎄</div>
-                        <span class="stat-number" id="display-count">0</span>
+                        <span class="stat-number" id="display-count">—</span>
                         <span class="stat-label">Displays</span>
                     </div>
 
                     <div class="stat">
                         <div class="stat-icon" aria-hidden="true">❤️</div>
-                        <span class="stat-number" id="cheer-count">0</span>
+                        <span class="stat-number" id="cheer-count">—</span>
                         <span class="stat-label">Christmas Cheers</span>
                     </div>
 
                     <div class="stat">
                         <div class="stat-icon" aria-hidden="true">🚗</div>
-                        <span class="stat-number" id="visit-count">0</span>
+                        <span class="stat-number" id="visit-count">—</span>
                         <span class="stat-label">Visits</span>
                     </div>
 
@@ -406,7 +406,7 @@
         <footer>
             <p>
                 A free community project by
-                <span class="credit">MiG Media</span>
+                <a class="credit"    href="https://www.facebook.com/profile.php?id=61593930583553"    target="_blank"    rel="noopener noreferrer">MiG Media</a>
             </p>
             <p>
                 Community-driven. Family-friendly. Always free.
@@ -415,11 +415,101 @@
 
     </div>
 
-    <script>
-        function comingSoon(feature) {
-            document.getElementById("message").textContent =
-                feature + " is coming soon! Check back as we get ready for Christmas.";
+    
+<script src="api.js"></script>
+
+<script>
+
+    const message =
+        document.getElementById("message");
+
+    function comingSoon(feature) {
+
+        message.hidden = false;
+
+        message.textContent =
+            feature + " is coming soon! " +
+            "Check back as we get ready for Christmas.";
+    }
+
+    function updateCounter(id, value) {
+
+        const number = Number(value);
+
+        document.getElementById(id).textContent =
+            Number.isFinite(number) && number >= 0
+                ? number.toLocaleString("en-US")
+                : "—";
+    }
+
+    async function loadHomepage() {
+
+        message.hidden = false;
+
+        message.textContent =
+            "Connecting to Merry & Bright...";
+
+        try {
+
+            const status =
+                await MerryBrightAPI.getStatus();
+
+            document.getElementById("season")
+                .textContent =
+                    "Christmas " + status.season;
+
+            if (status.maintenance) {
+
+                message.textContent =
+                    "We're getting ready to spread " +
+                    "some Christmas cheer! " +
+                    "Please check back soon.";
+
+                return;
+            }
+
+            if (!status.seasonOpen) {
+
+                message.textContent =
+                    "Thank you for celebrating with us! " +
+                    "We'll see you next Christmas season.";
+
+                return;
+            }
+
+            const stats =
+                await MerryBrightAPI.getStats();
+
+            updateCounter(
+                "display-count",
+                stats.displays
+            );
+
+            updateCounter(
+                "cheer-count",
+                stats.cheers
+            );
+
+            updateCounter(
+                "visit-count",
+                stats.visits
+            );
+
+            message.hidden = true;
+
+        } catch (error) {
+
+            message.hidden = false;
+
+            message.textContent =
+                "Merry & Bright is temporarily " +
+                "unavailable. Please check back soon.";
         }
-    </script>
+    }
+
+    loadHomepage();
+
+</script>
+
 </body>
 </html>
