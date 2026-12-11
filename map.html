@@ -601,6 +601,24 @@
             removal.href = "remove.html?id=" + encodeURIComponent(display.id);
             content.appendChild(removal);
 
+            // Public display reporting link
+const reportLink = document.createElement("a");
+
+reportLink.href =
+  "report.html?id=" +
+  encodeURIComponent(display.id);
+
+reportLink.textContent = "Report an issue with this display";
+
+reportLink.style.display = "block";
+reportLink.style.marginTop = "8px";
+reportLink.style.fontSize = "12px";
+reportLink.style.color = "#64748b";
+reportLink.style.textDecoration = "underline";
+reportLink.style.textAlign = "center";
+
+content.appendChild(reportLink);
+            
             return content;
         }
 
