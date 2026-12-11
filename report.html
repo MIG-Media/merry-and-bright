@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report a Display | Merry &amp; Bright</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#203b51,#0b1828 70%);color:#f4f6fa;font:16px/1.6 Arial,sans-serif}a{color:#e7c887}header{text-align:center;padding:26px 16px 12px}header a{text-decoration:none;font: bold 32px Georgia,serif}header p{margin:5px;color:#b9c8d8}main{max-width:700px;margin:auto;padding:16px}h1{font: bold 30px Georgia,serif;color:#e7c887;margin:20px 0 12px}p{margin:0 0 16px}.panel{background:#142538;border:1px solid #34475b;border-radius:16px;padding:24px;margin:20px 0}.muted,small{color:#b9c8d8}label{display:block;font-weight:bold;margin:18px 0 8px}select,textarea{width:100%;font:inherit;color:#f4f6fa;background:#0b1828;border:1px solid #52677a;border-radius:8px;padding:12px}textarea{resize:vertical;min-height:110px}button{width:100%;border:0;border-radius:8px;background:#e7c887;color:#142538;font:bold 16px Arial;padding:15px;margin-top:20px;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9ed5b0;outline-offset:3px}.notice{padding:14px;border:1px solid #34475b;border-radius:8px;background:#101e2b;margin:16px 0;overflow-wrap:anywhere}.success{color:#9ed5b0}.error{color:#ffb9ad}footer{text-align:center;padding:24px 16px;color:#b9c8d8;font-size:13px}[hidden]{display:none!important}@media(max-width:480px){.panel{padding:18px}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<header><a href="index.html">Merry &amp; Bright</a><p>A little Christmas cheer, close to home.</p></header>
+<main>
+<a href="map.html">&larr; Back to the lights</a>
+<h1>Report a Display</h1>
+<p>Help us keep Merry &amp; Bright accurate and enjoyable for everyone.</p>
+<div class="panel">
+<div id="availability" class="notice" role="status">Checking display availability...</div>
+<form id="reportForm" hidden>
+<p class="muted">Reporting this display:</p>
+<p id="address" style="font-weight:bold;overflow-wrap:anywhere"></p>
+<label for="reason">Why are you reporting this display?</label>
+<select id="reason" required>
+<option value="">Select a reason</option>
+<option>No Christmas display at this address</option>
+<option>Incorrect map location</option>
+<option>Display is no longer operating</option>
+<option>Incorrect display information</option>
+<option>Inappropriate or fraudulent listing</option>
+<option>Other</option>
+</select>
+<label for="details">Additional details (optional)</label>
+<textarea id="details" maxlength="250" aria-describedby="count privacy" placeholder="Tell us what needs to be corrected."></textarea>
+<small id="count">0 / 250 characters</small>
+<p id="privacy" class="notice muted">Reports are private and reviewed by the project administrator. Please do not include names, phone numbers or other personal information. Reports do not automatically remove displays.</p>
+<button id="submitButton" type="submit" disabled>Submit Report</button>
+</form>
+<div id="message" role="status" aria-live="polite" hidden></div>
+</div>
+<p class="muted">Are you the homeowner and want your property removed? Please use the homeowner removal option on the map instead.</p>
+<a href="map.html">Return to the map</a>
+</main>
+<footer>A free community project by <a href="https://www.facebook.com/profile.php?id=61593930583553" target="_blank" rel="noopener noreferrer">MiG Media</a></footer>
+<script src="api.js"></script>
+<script>
+'use strict';
+const displayId = new URLSearchParams(location.search).get('id') || '';
+const form = document.getElementById('reportForm');
+const availability = document.getElementById('availability');
+const reason = document.getElementById('reason');
+const details = document.getElementById('details');
+const button = document.getElementById('submitButton');
+const message = document.getElementById('message');
+let ready = false;
+let busy = false;
+function updateButton(){button.disabled = !ready || busy || !reason.value;}
+function showMessage(text,kind){message.textContent=text;message.className='notice '+kind;message.hidden=false;}
+reason.addEventListener('change',updateButton);
+details.addEventListener('input',()=>{document.getElementById('count').textContent=details.value.length+' / 250 characters';});
+async function initialize(){
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(displayId)){
+    availability.textContent='Please select a valid display from the map.';return;
+  }
+  try{
+    const status=await MerryBrightAPI.getStatus();
+    if(status.maintenance){availability.textContent='Merry & Bright is temporarily unavailable. Please try again later.';return;}
+    if(!status.seasonOpen){availability.textContent='The Christmas season has ended.';return;}
+    const result=await MerryBrightAPI.getDisplays();
+    const display=result.displays.find(row=>row.id===displayId);
+    if(!display){availability.textContent='This display is no longer available.';return;}
+    document.getElementById('address').textContent=display.address;
+    availability.hidden=true;form.hidden=false;ready=true;updateButton();
+  }catch(error){availability.textContent='Unable to load this display. Please return to the map and try again.';}
+}
+form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!ready||busy||!form.reportValidity())return;
+  busy=true;updateButton();button.textContent='Submitting...';message.hidden=true;
+  try{
+    const result=await MerryBrightAPI.reportDisplay({displayId,reason:reason.value,details:details.value.trim()});
+    ready=false;form.hidden=true;
+    showMessage(result.message||'Thank you for helping us keep Merry & Bright accurate and enjoyable!','success');
+  }catch(error){showMessage(error.message||'Unable to submit your report. Please try again later.','error');}
+  finally{busy=false;button.textContent='Submit Report';updateButton();}
+});
+initialize();
+</script>
+</body>
+</html>
