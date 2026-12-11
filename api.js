@@ -104,7 +104,10 @@ const MerryBrightAPI = (() => {
         cheerDisplay: (displayId) =>
             request("cheer", { displayId }),
         visitDisplay: (displayId) =>
-            request("visit", { displayId })
+  request("visit", { displayId }),
+
+reportDisplay: (data) =>
+  request("report", data)
     };
 
 })();
