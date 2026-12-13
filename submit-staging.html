@@ -311,9 +311,9 @@
                 <button type="button" class="smallButton" id="locate">Use my current location</button>
                 <p id="pinStatus" role="status">No location selected.</p>
                 <label class="check"><input type="checkbox" id="pinConfirmed" disabled> I confirm this pin marks the display location.</label>
-                <p class="help">Street address and ZIP are optional. If you provide either, enter both.</p>
             </div>
 
+            <div id="addressPanel">
             <div class="field">
                 <label for="street">
                     <span id="streetLabel">Street address *</span>
@@ -353,6 +353,7 @@
                 and must be within our local
                 coverage area.
             </p>
+            </div>
 
         </section>
 
@@ -625,8 +626,8 @@ const MerryBrightAPI = (() => {
         const pin=method()==="PIN";
         pinPanel.hidden=!pin;
         street.required=zip.required=!pin;
-        document.getElementById("streetLabel").textContent=pin?"Street address (optional)":"Street address *";
-        document.getElementById("zipLabel").textContent=pin?"ZIP code (optional)":"ZIP code *";
+        document.getElementById("addressPanel").hidden=pin;
+        street.disabled=zip.disabled=pin;
         pinConfirmed.required=pin;
         if(pin) {
             if(!window.L) {pinStatus.textContent="Map unavailable. Please use an address or reload.";return;}
@@ -733,13 +734,9 @@ const MerryBrightAPI = (() => {
             const payload = {
                 locationMethod: method(),
 
-                street: document
-                    .getElementById("street")
-                    .value.trim(),
+                street: method()==="ADDRESS" ? street.value.trim() : "",
 
-                zip: document
-                    .getElementById("zip")
-                    .value.trim(),
+                zip: method()==="ADDRESS" ? zip.value.trim() : "",
 
                 features: features,
 
@@ -767,9 +764,6 @@ const MerryBrightAPI = (() => {
             if (payload.locationMethod === "PIN") {
                 if (!selected || !inCoverage(selected) || !pinConfirmed.checked) {
                     showMessage("Choose and confirm a pin within our coverage area.", false); return;
-                }
-                if (Boolean(payload.street) !== Boolean(payload.zip)) {
-                    showMessage("Enter both street address and ZIP, or leave both blank.",false);return;
                 }
                 Object.assign(payload,{lat:selected.lat,lng:selected.lng,pinConfirmed:true});
             } else if (!payload.street || !payload.zip) {
