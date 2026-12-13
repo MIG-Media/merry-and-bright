@@ -1,0 +1,859 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#0b1828">
+
+    <title>Share a Display | Merry & Bright</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        :root {
+            --background: #0b1828;
+            --panel: #142538;
+            --gold: #e7c887;
+            --text: #f4f6fa;
+            --muted: #b9c8d8;
+            --border: #34475b;
+            --green: #9ed5b0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(
+                    ellipse at top,
+                    #203b51,
+                    var(--background) 65%
+                );
+            line-height: 1.6;
+        }
+
+        a {
+            color: var(--gold);
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 20px 10px;
+        }
+
+        .brand {
+            color: var(--gold);
+            font-family: Georgia, serif;
+            font-size: 30px;
+            text-decoration: none;
+        }
+
+        .tagline {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        main {
+            max-width: 700px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .back {
+            display: inline-block;
+            margin-bottom: 18px;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        h1 {
+            font-family: Georgia, serif;
+            color: var(--gold);
+            font-size: 36px;
+            line-height: 1.2;
+            margin: 0 0 12px;
+        }
+
+        h2 {
+            color: var(--gold);
+            font-size: 20px;
+            margin: 0 0 16px;
+        }
+
+        .intro {
+            color: var(--muted);
+            margin-bottom: 24px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 18px;
+        }
+
+        .field {
+            margin-bottom: 18px;
+        }
+
+        .field:last-child {
+            margin-bottom: 0;
+        }
+
+        .field > label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 7px;
+        }
+
+        input[type="text"],
+        input[type="time"] {
+            width: 100%;
+            min-height: 48px;
+            padding: 12px;
+            font: inherit;
+            font-size: 16px;
+            background: var(--background);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            color: var(--text);
+            color-scheme: dark;
+        }
+
+        input:focus-visible,
+        button:focus-visible,
+        a:focus-visible {
+            outline: 2px solid var(--gold);
+            outline-offset: 3px;
+        }
+
+        input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            accent-color: var(--gold);
+            margin: 3px 0 0;
+        }
+
+        .check {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 0;
+            cursor: pointer;
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 15px;
+        }
+
+        .time-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .help {
+            color: var(--muted);
+            font-size: 13px;
+            margin: 6px 0 0;
+        }
+
+        .notice {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            background: var(--background);
+            color: var(--muted);
+            font-size: 14px;
+            margin-bottom: 18px;
+        }
+
+        button {
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            padding: 16px;
+            background: var(--gold);
+            color: #142031;
+            font: inherit;
+            font-weight: bold;
+            font-size: 17px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .message {
+            padding: 18px;
+            border-radius: 10px;
+            margin: 18px 0;
+            white-space: pre-line;
+        }
+
+        .success {
+            background: #183b30;
+            border: 1px solid #4c866b;
+            color: var(--green);
+        }
+
+        .error {
+            background: #41282d;
+            border: 1px solid #86535a;
+            color: #ffd0d0;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        footer {
+            max-width: 700px;
+            margin: 20px auto 0;
+            padding: 25px 20px 35px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        footer p {
+            margin: 5px 0;
+        }
+
+        @media (max-width: 520px) {
+            main {
+                padding: 15px;
+            }
+
+            .panel {
+                padding: 18px;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 30px;
+            }
+        }
+    
+        #pinMap {height: 330px; border-radius: 10px; color:#142031;}
+        .methods {display:grid; gap:10px; margin-bottom:18px;}
+        .methods label {border:1px solid var(--border); border-radius:10px; padding:12px; cursor:pointer;}
+        .methods input {accent-color:var(--gold);}
+        .smallButton {font-size:14px; padding:10px; margin:8px 0;}
+        #pinStatus {overflow-wrap:anywhere;}
+    </style>
+</head>
+
+<body>
+
+<header>
+    <a class="brand" href="index.html">
+        ❄ Merry &amp; Bright
+    </a>
+
+    <p class="tagline">
+        Making our community a little brighter.
+    </p>
+</header>
+
+<main>
+
+    <a class="back" href="index.html">
+        &larr; Back to home
+    </a>
+
+    <h1>Share a Display</h1><div class="notice">STAGING TEST ONLY — submissions do not appear on the live website.</div>
+
+    <p class="intro">
+        Found a wonderful Christmas light display?
+        Decorated your own home?
+        Share it with our community and help other
+        families discover a little Christmas magic.
+    </p>
+
+    <div id="availability"
+         class="notice"
+         role="status">
+        Checking submission availability...
+    </div>
+
+    <form id="displayForm">
+
+        <section class="panel">
+
+            <h2>📍 Display Location</h2>
+            <div class="methods" role="group" aria-label="Location method">
+                <label><input type="radio" name="locationMethod" value="ADDRESS" checked> Enter a street address</label>
+                <label><input type="radio" name="locationMethod" value="PIN"> Place a pin on the map</label>
+            </div>
+            <div id="pinPanel" hidden>
+                <p class="help">Tap the map or drag the marker to the display. The circle shows our coverage area.</p>
+                <div id="pinMap" aria-label="Display location map"></div>
+                <button type="button" class="smallButton" id="locate">Use my current location</button>
+                <p id="pinStatus" role="status">No location selected.</p>
+                <label class="check"><input type="checkbox" id="pinConfirmed" disabled> I confirm this pin marks the display location.</label>
+                <p class="help">Street address and ZIP are optional. If you provide either, enter both.</p>
+            </div>
+
+            <div class="field">
+                <label for="street">
+                    <span id="streetLabel">Street address *</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="street"
+                    placeholder="123 Main Street"
+                    autocomplete="off"
+                    maxlength="120"
+                    required>
+
+                <p class="help">
+                    Enter the address of the Christmas
+                    display, not your own address
+                    unless you are submitting your home.
+                </p>
+            </div>
+
+            <div class="field">
+                <label for="zip"><span id="zipLabel">ZIP code *</span></label>
+
+                <input
+                    type="text"
+                    id="zip"
+                    placeholder="43701"
+                    inputmode="numeric"
+                    pattern="[0-9]{5}"
+                    maxlength="5"
+                    autocomplete="off"
+                    required>
+            </div>
+
+            <p class="help">
+                Addresses are automatically located
+                and must be within our local
+                coverage area.
+            </p>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>🎄 What Makes It Special?</h2>
+
+            <p class="help">
+                Select all that apply. These are optional.
+            </p>
+
+            <div class="features">
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           value="Multicolored lights">
+                    Multicolored lights
+                </label>
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           value="Classic white lights">
+                    Classic white lights
+                </label>
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           value="Inflatables">
+                    Inflatables
+                </label>
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           value="Animated displays">
+                    Animated displays
+                </label>
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           id="music"
+                           value="Synchronized music">
+                    Synchronized music
+                </label>
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           value="Nativity scene">
+                    Nativity scene
+                </label>
+
+                <label class="check">
+                    <input type="checkbox"
+                           name="feature"
+                           value="Walk-through display">
+                    Walk-through display
+                </label>
+
+            </div>
+
+            <div id="radioField"
+                 class="field"
+                 hidden>
+
+                <label for="radio">
+                    FM radio frequency (optional)
+                </label>
+
+                <input
+                    type="text"
+                    id="radio"
+                    placeholder="88.5"
+                    inputmode="decimal"
+                    pattern="[0-9]{2,3}[.][0-9]"
+                    maxlength="5"
+                    disabled>
+
+                <p class="help">
+                    Enter the station visitors should
+                    tune their car radio to.
+                </p>
+
+            </div>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>🕒 Display Hours</h2>
+
+            <p class="help">
+                If you know when the lights are on,
+                let other families know.
+                Otherwise, leave these blank.
+            </p>
+
+            <div class="time-grid">
+
+                <div class="field">
+                    <label for="startTime">
+                        Lights on
+                    </label>
+
+                    <input type="time"
+                           id="startTime">
+                </div>
+
+                <div class="field">
+                    <label for="endTime">
+                        Lights off
+                    </label>
+
+                    <input type="time"
+                           id="endTime">
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>🤝 Community Guidelines</h2>
+
+            <label class="check">
+                <input type="checkbox"
+                       id="homeowner">
+
+                <span>
+                    I am the homeowner or
+                    resident of this property.
+                </span>
+            </label>
+
+            <label class="check">
+                <input type="checkbox"
+                       id="confirmed"
+                       required>
+
+                <span>
+                    I confirm this is a genuine
+                    Christmas light display that
+                    is publicly visible. *
+                </span>
+            </label>
+
+            <div class="notice">
+                Submitted display locations and any supplied addresses may
+                appear on our public map.
+
+                Please respect private property
+                and only submit genuine displays.
+
+                No names, phone numbers or email
+                addresses are requested.
+            </div>
+
+            <button type="submit"
+                    id="submitButton"
+                    disabled>
+                Submit Display
+            </button>
+
+            <div id="message"
+                 class="message"
+                 role="status"
+                 tabindex="-1"
+                 hidden>
+            </div>
+
+        </section>
+
+    </form>
+
+    <p style="text-align:center">
+        <a href="map.html">
+            Explore the Christmas Lights
+        </a>
+    </p>
+
+</main>
+
+<footer>
+
+    <p>
+        A free community project by
+        <a href="https://www.facebook.com/profile.php?id=61593930583553"
+           target="_blank"
+           rel="noopener noreferrer">
+            MiG Media
+        </a>
+    </p>
+
+    <p>
+        Community-driven. Family-friendly. Always free.
+    </p>
+
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const MerryBrightAPI = (() => {
+ const url = "https://script.google.com/macros/s/AKfycbyDElk3iWn-inWJmALGAc1olZgtTs9jZNYcqTMFBfHbEtZdmBwlFP8WEYMiu-Bw6bCtZA/exec";
+ async function request(action, payload) {
+   const controller = new AbortController();
+   const timer = setTimeout(() => controller.abort(), 20000);
+   try {
+     const options = {signal:controller.signal, credentials:"omit", redirect:"follow"};
+     if(payload) {
+       let id = localStorage.getItem("merryBrightStagingDeviceId");
+       if(!id) {id=crypto.randomUUID();localStorage.setItem("merryBrightStagingDeviceId",id);}
+       Object.assign(options,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({...payload,action,deviceId:id})});
+     }
+     const response = await fetch(payload?url:url+"?action="+action,options);
+     if(!response.ok) throw new Error("Server returned "+response.status);
+     const result = await response.json();
+     if(!result.success) throw new Error(result.message||"Request unsuccessful.");
+     return result;
+   } finally {clearTimeout(timer);}
+ }
+ return {getStatus:()=>request("status"),submitDisplay:data=>request("submit",data)};
+})();
+</script>
+
+<script>
+
+    const form =
+        document.getElementById("displayForm");
+
+    const submitButton =
+        document.getElementById("submitButton");
+
+    const availability =
+        document.getElementById("availability");
+
+    const message =
+        document.getElementById("message");
+
+    const music =
+        document.getElementById("music");
+
+    const radioField =
+        document.getElementById("radioField");
+
+    const radio =
+        document.getElementById("radio");
+
+    let available = false;
+    let submitting = false;
+    const street = document.getElementById("street"), zip = document.getElementById("zip");
+    const pinPanel = document.getElementById("pinPanel"), pinConfirmed = document.getElementById("pinConfirmed"), pinStatus = document.getElementById("pinStatus");
+    const center = [39.9403,-82.0132];
+    let map, marker, selected = null, radius = 12;
+    function method() {return form.querySelector('input[name="locationMethod"]:checked').value;}
+    function inCoverage(p) {return map.distance(center,p) <= radius*1609.344;}
+    function selectPin(p) {
+        selected = L.latLng(p); pinConfirmed.checked=false;
+        if(!marker) {marker=L.marker(selected,{draggable:true}).addTo(map); marker.on("dragend",()=>selectPin(marker.getLatLng()));}
+        else marker.setLatLng(selected);
+        const valid=inCoverage(selected);
+        pinConfirmed.disabled=!valid;
+        pinStatus.textContent=valid?`Selected: ${selected.lat.toFixed(6)}, ${selected.lng.toFixed(6)}`:"Outside our coverage area. Choose another location.";
+    }
+    function updateMethod() {
+        const pin=method()==="PIN";
+        pinPanel.hidden=!pin;
+        street.required=zip.required=!pin;
+        document.getElementById("streetLabel").textContent=pin?"Street address (optional)":"Street address *";
+        document.getElementById("zipLabel").textContent=pin?"ZIP code (optional)":"ZIP code *";
+        pinConfirmed.required=pin;
+        if(pin) {
+            if(!window.L) {pinStatus.textContent="Map unavailable. Please use an address or reload.";return;}
+            if(!map) {
+                map=L.map("pinMap").setView(center,12);
+                L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+                L.circle(center,{radius:radius*1609.344,color:"#254b3e",fillOpacity:0.04}).addTo(map);
+                map.on("click",e=>selectPin(e.latlng));
+            }
+            requestAnimationFrame(()=>map.invalidateSize());
+        }
+    }
+    form.querySelectorAll('input[name="locationMethod"]').forEach(el=>el.addEventListener("change",updateMethod));
+    document.getElementById("locate").addEventListener("click",()=>{
+        if(!map || !navigator.geolocation) {pinStatus.textContent="Location unavailable. Tap the map instead.";return;}
+        navigator.geolocation.getCurrentPosition(p=>{if(method()!=="PIN" || submitting)return;const point=[p.coords.latitude,p.coords.longitude];map.setView(point,17);selectPin(point);},()=>{pinStatus.textContent="Unable to get your location. Tap the map instead.";},{enableHighAccuracy:true,timeout:10000});
+    });
+
+    function updateRadioField() {
+
+        radioField.hidden = !music.checked;
+        radio.disabled = !music.checked;
+
+        if (!music.checked) {
+            radio.value = "";
+        }
+    }
+
+    music.addEventListener(
+        "change",
+        updateRadioField
+    );
+
+    function showMessage(text, success) {
+
+        message.textContent = text;
+
+        message.className = success
+            ? "message success"
+            : "message error";
+
+        message.hidden = false;
+        message.focus();
+    }
+
+    async function checkAvailability() {
+
+        try {
+
+            const status =
+                await MerryBrightAPI.getStatus();
+
+            if (status.maintenance) {
+
+                availability.textContent =
+                    "Merry & Bright is currently " +
+                    "undergoing maintenance. " +
+                    "Please check back soon.";
+
+                return;
+            }
+
+            if (!status.seasonOpen) {
+
+                availability.textContent =
+                    "Merry & Bright is currently " +
+                    "closed for the season.";
+
+                return;
+            }
+
+            radius = Number(status.radiusMiles) || 12;
+            available = true;
+
+            availability.hidden = true;
+            submitButton.disabled = false;
+
+        } catch (error) {
+
+            availability.textContent =
+                "Unable to connect to Merry & Bright. " +
+                "Please refresh and try again.";
+        }
+    }
+
+    form.addEventListener(
+        "submit",
+        async function(event) {
+
+            event.preventDefault();
+
+            if (!available || submitting) {
+                return;
+            }
+
+            message.hidden = true;
+
+            const features = Array.from(
+                document.querySelectorAll(
+                    'input[name="feature"]:checked'
+                )
+            ).map(input => input.value);
+
+            const payload = {
+                locationMethod: method(),
+
+                street: document
+                    .getElementById("street")
+                    .value.trim(),
+
+                zip: document
+                    .getElementById("zip")
+                    .value.trim(),
+
+                features: features,
+
+                startTime: document
+                    .getElementById("startTime")
+                    .value,
+
+                endTime: document
+                    .getElementById("endTime")
+                    .value,
+
+                radioFrequency: music.checked
+                    ? radio.value.trim()
+                    : "",
+
+                homeownerSubmitted: document
+                    .getElementById("homeowner")
+                    .checked,
+
+                confirmed: document
+                    .getElementById("confirmed")
+                    .checked
+            };
+
+            if (payload.locationMethod === "PIN") {
+                if (!selected || !inCoverage(selected) || !pinConfirmed.checked) {
+                    showMessage("Choose and confirm a pin within our coverage area.", false); return;
+                }
+                if (Boolean(payload.street) !== Boolean(payload.zip)) {
+                    showMessage("Enter both street address and ZIP, or leave both blank.",false);return;
+                }
+                Object.assign(payload,{lat:selected.lat,lng:selected.lng,pinConfirmed:true});
+            } else if (!payload.street || !payload.zip) {
+                showMessage("Please enter a street address and ZIP code.",false);return;
+            }
+
+            if (payload.radioFrequency) {
+
+                const channel = Math.round(
+                    Number(payload.radioFrequency) * 10
+                );
+
+                if (
+                    !/^\d{2,3}\.\d$/.test(
+                        payload.radioFrequency
+                    ) ||
+                    channel < 881 ||
+                    channel > 1079 ||
+                    channel % 2 !== 1
+                ) {
+
+                    showMessage(
+                        "Please enter a valid FM " +
+                        "frequency, such as 88.5.",
+                        false
+                    );
+
+                    return;
+                }
+            }
+
+            submitting = true;
+
+            submitButton.disabled = true;
+            submitButton.textContent =
+                "Submitting your display...";
+
+            try {
+
+                const result =
+                    await MerryBrightAPI.submitDisplay(
+                        payload
+                    );
+
+                form.reset();
+                selected=null;
+                if(marker){marker.remove();marker=null;}
+                pinConfirmed.disabled=true;
+                pinStatus.textContent="No location selected.";
+                updateMethod();
+                updateRadioField();
+
+                showMessage(
+                    result.message ||
+                    "Thank you for helping make our " +
+                    "community a little brighter!",
+                    true
+                );
+
+            } catch (error) {
+
+                showMessage(
+                    (error.message || "Unable to confirm your submission. Please try again later.") +
+                    (payload.locationMethod === "ADDRESS" ? "\nIf the address cannot be located, select Place a pin on the map. Your details will be retained." : ""),
+                    false
+                );
+
+            } finally {
+
+                submitting = false;
+
+                submitButton.disabled = !available;
+
+                submitButton.textContent =
+                    "Submit Display";
+            }
+        }
+    );
+
+    updateMethod();
+    updateRadioField();
+    checkAvailability();
+
+</script>
+
+</body>
+</html>
