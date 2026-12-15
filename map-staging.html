@@ -358,6 +358,13 @@
 .route-current { color:var(--gold); font-weight:bold; }
 .route-past { color:var(--frost); }
 .route-panel #route-feedback:empty { display:none; }
+.surprise-controls { border-block:1px solid var(--border); padding:10px 0; margin:12px 0; }
+.surprise-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.surprise-row label { color:var(--frost); font-size:14px; }
+.surprise-row select { min-height:44px; padding:9px; border:1px solid var(--border); border-radius:8px; background:var(--midnight); color:var(--snow); font:inherit; }
+.surprise-row select:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.surprise-row select:disabled { opacity:.55; }
+.surprise-controls p { margin:5px 0 0; color:var(--frost); }
 @media(max-width:480px){ .display-card { flex-wrap:wrap; } .route-panel { margin: 12px 14px; } }
 </style>
 </head>
@@ -400,6 +407,18 @@
             <p>Select displays from the map or list. Up to 20 stops.</p>
             <label class="filter"><input type="checkbox" id="route-skip" checked> Skip previously visited displays</label>
             <p id="route-origin" role="status">Starting from your current location (when available).</p>
+            <div class="surprise-controls">
+                <div class="surprise-row">
+                    <label for="route-duration">Adventure length</label>
+                    <select id="route-duration" disabled>
+                        <option value="30">30 minutes</option>
+                        <option value="60" selected>60 minutes</option>
+                        <option value="90">90 minutes</option>
+                    </select>
+                    <button id="route-surprise" type="button" disabled>🎁 Surprise Me</button>
+                </div>
+                <p>Automatically choose a route for your estimated time. Replaces your current selection.</p>
+            </div>
             <button id="route-optimize" disabled>Optimize route</button>
             <button id="route-clear" class="secondary" disabled>Clear route</button>
             <a id="route-start" class="route-nav-link" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1">Start Adventure</a>
@@ -476,7 +495,7 @@ const MerryBrightAPI = (() => {
  return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
 })();
 </script>
-    <script src="routes.js?v=24e"></script>
+    <script src="routes.js?v=24f"></script>
     <script>
         const CENTER = [39.9403, -82.0132];
         const RADIUS = 19312.128;
@@ -526,6 +545,7 @@ const MerryBrightAPI = (() => {
         async function loadDisplays() {
             if (loading || pending.size) return;
             loading = true;
+            surprisePending = null;
             document.getElementById("refresh").disabled = true;
             loaded = false;
             displays = [];
@@ -601,9 +621,11 @@ const MerryBrightAPI = (() => {
         let routeIds = [], routeOrigin = null, routeSeason = "";
         let originMode = "idle", originRequest = 0, lastLocationFix = 0;
         let adventure = null;
+        let surprisePending = null;
         const routeEl = id => document.getElementById(id);
         const routeEngineReady = () => typeof MerryBrightRoutes !== "undefined" &&
-            typeof MerryBrightRoutes.navigationUrl === "function";
+            typeof MerryBrightRoutes.navigationUrl === "function" &&
+            typeof MerryBrightRoutes.surprise === "function";
         function routeCandidates() {
             return routeIds.map(id => displays.find(d => d.id === id)).filter(Boolean);
         }
@@ -613,13 +635,14 @@ const MerryBrightAPI = (() => {
             originMode = "idle";
             originRequest++;
             adventure = null;
+            surprisePending = null;
         }
         function ensureRouteOrigin() {
             if (!loaded || adventure || originMode !== "idle") return;
             if (userLocation && Date.now() - lastLocationFix < 30000) {
                 routeOrigin = {lat:userLocation.lat,lng:userLocation.lng};
                 originMode = "gps";
-                renderRoute();
+                routeOriginReady();
                 return;
             }
             const requestId = ++originRequest;
@@ -630,7 +653,7 @@ const MerryBrightAPI = (() => {
                 const c = map.getCenter();
                 routeOrigin = {lat:c.lat,lng:c.lng};
                 originMode = "fallback";
-                renderRoute();
+                routeOriginReady();
             }
             if (!navigator.geolocation) { fallback(); return; }
             // One fix for planning only; Find Me remains the independent live GPS control.
@@ -639,14 +662,52 @@ const MerryBrightAPI = (() => {
                     if (requestId !== originRequest || originMode !== "finding") return;
                     routeOrigin = {lat:position.coords.latitude,lng:position.coords.longitude};
                     originMode = "gps";
-                    renderRoute();
+                    routeOriginReady();
                 }, fallback, {enableHighAccuracy:true,maximumAge:5000,timeout:12000});
                 // Some browsers leave permission prompts pending without a timeout.
                 setTimeout(fallback, 15000);
             } catch (error) { fallback(); }
         }
+        function routeOriginReady() {
+            const requested = surprisePending;
+            surprisePending = null;
+            if (requested !== null && loaded && !adventure && routeEngineReady()) {
+                generateSurprise(requested);
+            } else {
+                renderRoute();
+            }
+        }
+        function generateSurprise(minutes) {
+            if (!loaded || adventure || !routeEngineReady() || !routeOrigin) return;
+            const feedback = routeEl("route-feedback");
+            const skipVisited = routeEl("route-skip").checked;
+            const eligible = displays.filter(d => !skipVisited || !visited.has(d.id));
+            if (!eligible.length) {
+                feedback.textContent = displays.length
+                    ? "No unvisited displays are available. Turn off Skip previously visited displays to revisit them."
+                    : "No displays are available for an adventure yet.";
+                renderRoute();
+                return;
+            }
+            try {
+                const selected = MerryBrightRoutes.surprise(routeOrigin,eligible,minutes);
+                if (!selected.length) {
+                    feedback.textContent = "No displays fit the estimated time. Try a longer adventure.";
+                    renderRoute();
+                    return;
+                }
+                routeIds = selected.map(d=>d.id);
+                feedback.textContent = "Surprise route ready! Review your stops, try again, or start your adventure.";
+                renderDisplays();
+            } catch (error) {
+                feedback.textContent = "Unable to build a surprise route. Please try again.";
+                renderRoute();
+            }
+        }
         function routeToggle(id) {
             if (!loaded || adventure || !routeEngineReady() || !displays.some(d => d.id === id)) return;
+            surprisePending = null;
+            routeEl("route-feedback").textContent = "";
             if (routeIds.includes(id)) routeIds = routeIds.filter(x => x !== id);
             else {
                 if (routeEl("route-skip").checked && visited.has(id)) return;
@@ -697,6 +758,8 @@ const MerryBrightAPI = (() => {
             routeEl("route-skip").disabled = !available || Boolean(adventure);
             routeEl("route-clear").disabled = !available || !routeIds.length || Boolean(adventure);
             routeEl("route-optimize").disabled = true;
+            routeEl("route-duration").disabled = !available || Boolean(adventure) || originMode === "finding";
+            routeEl("route-surprise").disabled = !available || Boolean(adventure) || originMode === "finding";
             configureNavLink("route-start", []);
             configureNavLink("route-reopen", []);
             configureNavLink("route-next-stop", []);
@@ -771,10 +834,36 @@ const MerryBrightAPI = (() => {
             routeEl("route-feedback").textContent = "";
             renderDisplays();
         });
-        routeEl("route-skip").addEventListener("change", renderDisplays);
+        routeEl("route-skip").addEventListener("change", () => {
+            surprisePending = null;
+            routeEl("route-feedback").textContent = "";
+            renderDisplays();
+        });
+        routeEl("route-duration").addEventListener("change", () => {
+            routeEl("route-feedback").textContent = "";
+        });
+        routeEl("route-surprise").addEventListener("click", () => {
+            if (!loaded || adventure || !routeEngineReady() || originMode === "finding") return;
+            const minutes = Number(routeEl("route-duration").value);
+            if (![30,60,90].includes(minutes)) return;
+            if (!displays.length || (routeEl("route-skip").checked && displays.every(d => visited.has(d.id)))) {
+                routeEl("route-feedback").textContent = displays.length
+                    ? "No unvisited displays are available. Turn off Skip previously visited displays to revisit them."
+                    : "No displays are available for an adventure yet.";
+                return;
+            }
+            if (!routeOrigin) {
+                surprisePending = minutes;
+                routeEl("route-feedback").textContent = "";
+                ensureRouteOrigin();
+            } else {
+                generateSurprise(minutes);
+            }
+        });
         routeEl("route-optimize").addEventListener("click", () => {
             if (!loaded || !routeOrigin || adventure || !routeEngineReady()) return;
             routeIds = MerryBrightRoutes.optimize(routeOrigin,routeCandidates()).map(d=>d.id);
+            routeEl("route-feedback").textContent = "";
             renderDisplays();
         });
         navClick("route-start", () => {
@@ -1056,7 +1145,7 @@ const MerryBrightAPI = (() => {
                 routeOrigin = {lat:userLocation.lat,lng:userLocation.lng};
                 originMode = "gps";
                 originRequest++;
-                renderRoute();
+                routeOriginReady();
             }
             const accuracy = position.coords.accuracy;
 

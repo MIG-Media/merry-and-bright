@@ -36,6 +36,37 @@ const MerryBrightRoutes = (() => {
     const straightLineMiles=routeMiles(start,stops,roundTrip), estimatedMiles=straightLineMiles*roadFactor, drivingMinutes=estimatedMiles/speedMph*60, viewingMinutes=stops.length*viewMinutes;
     return {straightLineMiles,estimatedMiles,drivingMinutes,viewingMinutes,totalMinutes:drivingMinutes+viewingMinutes};
   }
+  // Select a varied, nearby route within the same approximate time model
+  // used by the route preview. The result is a suggestion, not a road-time guarantee.
+  function surprise(start,stops,targetMinutes,{random=Math.random}={}) {
+    point(start);
+    if (!Number.isFinite(targetMinutes) || targetMinutes<=0) throw new Error('Invalid adventure length.');
+    if (typeof random !== 'function') throw new Error('Invalid random source.');
+    const remaining=uniqueStops(stops);
+    const selected=[];
+    let last=start;
+    while (remaining.length && selected.length<MAX_STOPS) {
+      const spent=estimate(start,selected).totalMinutes;
+      const choices=remaining.map((stop,index)=>{
+        const leg=estimate(last,[stop]);
+        return {index,stop,distance:leg.straightLineMiles,minutes:spent+leg.totalMinutes};
+      }).filter(c=>c.minutes<=targetMinutes)
+        .sort((a,b)=>a.distance-b.distance);
+      if (!choices.length) break;
+      // A little variety without taking large detours merely for randomness.
+      const nearby=choices.slice(0,3).filter(c=>c.distance<=choices[0].distance+1);
+      const draw=random();
+      if (!Number.isFinite(draw) || draw<0 || draw>=1) throw new Error('Invalid random value.');
+      const pick=nearby[Math.floor(draw*nearby.length)];
+      selected.push(pick.stop);
+      remaining.splice(pick.index,1);
+      last=pick.stop;
+    }
+    const ordered=optimize(start,selected);
+    // Protect the selected budget even at floating-point rounding boundaries.
+    while (ordered.length && estimate(start,ordered).totalMinutes>targetMinutes) ordered.pop();
+    return ordered;
+  }
   // Four destinations = three intermediate waypoints and one final stop.
   function segments(stops) {
     const ordered = uniqueStops(stops);
@@ -57,5 +88,5 @@ const MerryBrightRoutes = (() => {
     url.searchParams.set('dir_action','navigate');
     return url.toString();
   }
-  return Object.freeze({MAX_STOPS,MAX_NAV_STOPS,distanceMiles,uniqueStops,routeMiles,optimize,estimate,segments,navigationUrl});
+  return Object.freeze({MAX_STOPS,MAX_NAV_STOPS,distanceMiles,uniqueStops,routeMiles,optimize,estimate,surprise,segments,navigationUrl});
 })();
