@@ -338,7 +338,17 @@
                 width: 100%;
             }
         }
-    </style>
+    
+.route-panel { margin: 12px 20px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; }
+.route-panel h2 { font: normal 22px Georgia, serif; margin: 0 0 10px; }
+.route-panel p, .route-panel li { font-size: 14px; line-height: 1.5; }
+.route-panel ol { padding-left: 24px; }
+.route-panel li button { margin: 4px 8px; padding: 7px 10px; }
+.route-panel button { margin: 4px 4px 4px 0; }
+.route-panel [role=status] { color: var(--gold); }
+.route-add { margin-top: 6px; }
+@media(max-width:480px){ .display-card { flex-wrap:wrap; } .route-panel { margin: 12px 14px; } }
+</style>
 </head>
 
 <body>
@@ -373,7 +383,21 @@
         </label>
     </div>
 
-    <div class="map-section">
+    <section class="route-panel" aria-label="Build my route">
+<h2>Build My Route</h2>
+<p>Select displays from their map popups or the list below. Up to 20 stops.</p>
+<label class="filter"><input type="checkbox" id="route-skip" checked> Skip previously visited displays</label>
+<label class="filter"><input type="checkbox" id="route-round"> Return to starting location</label>
+<button id="route-start">Use my current location</button>
+<button id="route-center" class="secondary">Use map center as start</button>
+<p id="route-origin">Starting location not selected.</p>
+<ol id="route-stops"></ol>
+<button id="route-optimize">Optimize route</button>
+<button id="route-clear" class="secondary">Clear route</button>
+<p id="route-summary" role="status"></p>
+<p>Preview only. Lines connect stops directly, not along roads. Driving estimates are approximate. Navigation is coming in the next step.</p>
+</section>
+<div class="map-section">
         <div id="map" aria-label="Christmas lights map"></div>
     </div>
 
@@ -430,6 +454,7 @@ const MerryBrightAPI = (() => {
  return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
 })();
 </script>
+    <script src="routes.js"></script>
     <script>
         const CENTER = [39.9403, -82.0132];
         const RADIUS = 19312.128;
@@ -490,6 +515,7 @@ const MerryBrightAPI = (() => {
                     notice(status.maintenance ? "We're getting ready to spread some Christmas cheer! Please check back soon." : "The Christmas season has ended. See you next year!");
                     return;
                 }
+                if (routeSeason !== String(status.season)) { routeIds = []; routeOrigin = null; routeEl("route-origin").textContent = "Starting location not selected."; routeSeason = String(status.season); }
                 STORAGE_KEY = "merryBrightStagingVisited_" + status.season;
                 CHEER_KEY = "merryBrightStagingCheered_" + status.season;
                 visited = readSet(STORAGE_KEY);
@@ -543,6 +569,71 @@ const MerryBrightAPI = (() => {
         }).addTo(map);
 
         const displayLayer = L.layerGroup().addTo(map);
+        const routeLayer = L.layerGroup().addTo(map);
+        let routeIds = [], routeOrigin = null, routeSeason = "";
+        const routeEl = id => document.getElementById(id);
+        function routeCandidates() {
+            return routeIds.map(id => displays.find(d => d.id === id)).filter(Boolean);
+        }
+        function routeToggle(id) {
+            if (!loaded || !displays.some(d => d.id === id)) return;
+            if (routeIds.includes(id)) routeIds = routeIds.filter(x => x !== id);
+            else {
+                if (routeEl("route-skip").checked && visited.has(id)) return;
+                if (routeIds.length >= MerryBrightRoutes.MAX_STOPS) { setStatus("Maximum 20 route stops."); return; }
+                routeIds.push(id);
+            }
+            renderDisplays();
+        }
+        function routeButton(display) {
+            const b = document.createElement("button");
+            b.className = "secondary route-add";
+            b.textContent = routeIds.includes(display.id) ? "Remove from route" : "Add to route";
+            b.disabled = !loaded || typeof MerryBrightRoutes === "undefined" || (!routeIds.includes(display.id) && routeEl("route-skip").checked && visited.has(display.id));
+            b.addEventListener("click", () => routeToggle(display.id));
+            return b;
+        }
+        function renderRoute() {
+            routeLayer.clearLayers();
+            const list = routeEl("route-stops"); list.replaceChildren();
+            const summary = routeEl("route-summary");
+            if (!loaded || typeof MerryBrightRoutes === "undefined") {
+                summary.textContent = "Route planner unavailable until displays load.";
+                routeEl("route-optimize").disabled = true;
+                return;
+            }
+            routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
+            const stops = routeCandidates();
+            routeEl("route-optimize").disabled = !routeOrigin || !stops.length;
+            stops.forEach(d => {
+                const li = document.createElement("li");
+                li.append(document.createTextNode(d.name + " — " + d.details), routeButton(d));
+                list.appendChild(li);
+            });
+            const coords = stops.map(d => [d.lat,d.lng]);
+            if (routeOrigin) coords.unshift([routeOrigin.lat,routeOrigin.lng]);
+            if (routeOrigin && stops.length && routeEl("route-round").checked) coords.push([routeOrigin.lat,routeOrigin.lng]);
+            if (coords.length > 1) L.polyline(coords,{color:"#d9bd83",weight:4,dashArray:"7 7",interactive:false}).addTo(routeLayer);
+            summary.textContent = stops.length + " / 20 stops selected";
+            if (routeOrigin && stops.length) {
+                const e = MerryBrightRoutes.estimate(routeOrigin,stops,{roundTrip:routeEl("route-round").checked});
+                summary.textContent += " • Approx. " + e.estimatedMiles.toFixed(1) + " miles • " + Math.ceil(e.totalMinutes) + " min including viewing";
+            }
+        }
+        routeEl("route-start").addEventListener("click", () => {
+            if (!userLocation || watchId === null) { findMe(); setStatus("Wait for GPS, then select Use my current location again."); return; }
+            routeOrigin = {lat:userLocation.lat,lng:userLocation.lng}; routeEl("route-origin").textContent = "Start: current location (fixed)."; renderRoute();
+        });
+        routeEl("route-center").addEventListener("click", () => {
+            const c = map.getCenter(); routeOrigin = {lat:c.lat,lng:c.lng}; routeEl("route-origin").textContent = "Start: selected map center (fixed)."; renderRoute();
+        });
+        routeEl("route-clear").addEventListener("click", () => { routeIds = []; routeOrigin = null; routeEl("route-origin").textContent = "Starting location not selected."; renderDisplays(); });
+        routeEl("route-skip").addEventListener("change", renderDisplays);
+        routeEl("route-round").addEventListener("change", renderRoute);
+        routeEl("route-optimize").addEventListener("click", () => {
+            if (!loaded || !routeOrigin) return;
+            routeIds = MerryBrightRoutes.optimize(routeOrigin,routeCandidates(),routeEl("route-round").checked).map(d=>d.id); renderDisplays();
+        });
 
         function setStatus(message) {
             document.getElementById("status").textContent =
@@ -608,7 +699,7 @@ const MerryBrightAPI = (() => {
             cheerButton.disabled = cheered.has(display.id) || pending.has(display.id);
             visitButton.disabled = pending.has(display.id);
             cheerButton.addEventListener("click", () => giveCheer(display.id));
-            content.append(title, details, counts, cheerButton, visitButton);
+            content.append(title, details, counts, cheerButton, visitButton, routeButton(display));
 
             const directions = document.createElement("a");
             directions.className = "directions";
@@ -633,6 +724,7 @@ const MerryBrightAPI = (() => {
         }
 
         function renderDisplays() {
+            if (loaded) routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
             displayLayer.clearLayers();
             markers.clear();
 
@@ -699,7 +791,7 @@ const MerryBrightAPI = (() => {
                         .scrollIntoView({ block: "center" });
                 });
 
-                card.append(icon, info, button);
+                card.append(icon, info, button, routeButton(display));
                 list.appendChild(card);
             });
 
@@ -710,6 +802,7 @@ const MerryBrightAPI = (() => {
                 list.appendChild(empty);
             }
 
+            renderRoute();
             updateProgress();
         }
 
