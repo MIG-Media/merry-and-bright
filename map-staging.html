@@ -369,6 +369,10 @@
 .route-visit-controls p { margin:5px 0; }
 #route-visit-message:empty { display:none; }
 #route-auto-status { font-size:13px; }
+.route-confirmation { padding:12px; margin:12px 0; border:1px solid var(--gold); border-radius:9px; background:var(--midnight); }
+.route-confirmation h3 { font: bold 16px Georgia,serif; color:var(--gold); margin:0 0 8px; }
+.route-confirmation p { margin:5px 0 9px; }
+.route-confirmation [aria-disabled="true"] { pointer-events:none; }
 @media(max-width:480px){ .display-card { flex-wrap:wrap; } .route-panel { margin: 12px 14px; } }
 </style>
 </head>
@@ -389,7 +393,7 @@
         </p>
     </section>
 
-    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide.</div>
+    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 24G.1</div>
     <div class="toolbar">
         <button id="find-me">📍 Find Me</button>
         <button id="nearest">🎄 Nearest Unvisited</button>
@@ -447,6 +451,20 @@
             <p>Return here after finishing the current directions. Select Continue Adventure for the next group of stops. If Google Maps doesn't show all the stops, use Next Stop Only before continuing. This switches to one stop at a time.</p>
             <a id="route-continue" class="route-nav-link" target="_blank" rel="noopener noreferrer">Continue Adventure</a>
             <button id="route-finish" hidden>Finish Adventure</button>
+            <div id="route-confirm" class="route-confirmation" role="group" aria-labelledby="route-confirm-title" hidden>
+                <h3 id="route-confirm-title" tabindex="-1">Did you visit all the displays?</h3>
+                <p id="route-confirm-text"></p>
+                <p>Only mark them if you saw them. If you missed a stop, go back and mark individual visits first.</p>
+                <div id="route-confirm-next" hidden>
+                    <a id="route-confirm-next-yes" class="route-nav-link" target="_blank" rel="noopener noreferrer">Yes, mark them visited</a>
+                    <a id="route-confirm-next-skip" class="route-nav-link secondary" target="_blank" rel="noopener noreferrer">Continue without marking</a>
+                </div>
+                <div id="route-confirm-finish" hidden>
+                    <button id="route-confirm-finish-yes" type="button">Yes, mark them visited</button>
+                    <button id="route-confirm-finish-skip" type="button" class="secondary">Finish without marking</button>
+                </div>
+                <button id="route-confirm-back" class="secondary" type="button">Go back</button>
+            </div>
             <button id="route-end" class="secondary">End Adventure</button>
             <p>Continuing or ending the route does not mark visits. Let a passenger operate the map, or pull over safely.</p>
         </div>
@@ -561,6 +579,7 @@ const MerryBrightAPI = (() => {
             if (loading || pending.size) return;
             loading = true;
             surprisePending = null;
+            routeConfirmation = null;
             stopAutoWatch();
             document.getElementById("refresh").disabled = true;
             loaded = false;
@@ -638,6 +657,7 @@ const MerryBrightAPI = (() => {
         let routeIds = [], routeOrigin = null, routeSeason = "";
         let originMode = "idle", originRequest = 0, lastLocationFix = 0;
         let adventure = null;
+        let routeConfirmation = null;
         let surprisePending = null;
         const routeEl = id => document.getElementById(id);
         const routeEngineReady = () => typeof MerryBrightRoutes !== "undefined" &&
@@ -653,6 +673,7 @@ const MerryBrightAPI = (() => {
             originMode = "idle";
             originRequest++;
             adventure = null;
+            routeConfirmation = null;
             surprisePending = null;
         }
         // Location is used locally; only a display ID goes through the existing visit API.
@@ -926,6 +947,9 @@ const MerryBrightAPI = (() => {
             configureNavLink("route-reopen", []);
             configureNavLink("route-next-stop", []);
             configureNavLink("route-continue", []);
+            configureNavLink("route-confirm-next-yes", []);
+            configureNavLink("route-confirm-next-skip", []);
+            routeEl("route-confirm").hidden = true;
             if (!available) {
                 summary.textContent = "Route planner unavailable until displays load.";
                 return;
@@ -990,6 +1014,70 @@ const MerryBrightAPI = (() => {
             routeEl("route-continue").hidden = !upcoming.length;
             routeEl("route-finish").hidden = Boolean(upcoming.length);
             routeEl("route-next-stop").hidden = current.length === 1;
+            renderRouteConfirmation(current,upcoming);
+        }
+        function unmarkedGroup() {
+            return currentGroup().filter(d=>!visited.has(d.id));
+        }
+        function validConfirmation(kind) {
+            return loaded && adventure && routeConfirmation &&
+                routeConfirmation.kind===kind &&
+                routeConfirmation.adventure===adventure &&
+                routeConfirmation.cursor===adventure.cursor &&
+                routeConfirmation.count===adventure.count;
+        }
+        function renderRouteConfirmation(current,upcoming) {
+            const remaining = current.filter(d=>!visited.has(d.id));
+            const kind = upcoming.length ? "continue" : "finish";
+            if (!validConfirmation(kind) || !remaining.length) {
+                routeConfirmation = null;
+                return;
+            }
+            const noun = remaining.length===1 ? "display has" : "displays have";
+            const busy = remaining.some(d=>pending.has(d.id));
+            routeEl("route-confirm-text").textContent = remaining.length + " " + noun +
+                " not been marked visited in this group." +
+                (busy ? " Please wait for the current display action before marking the group." : "");
+            routeEl("route-confirm").hidden = false;
+            routeEl("route-confirm-next").hidden = kind!=="continue";
+            routeEl("route-confirm-finish").hidden = kind!=="finish";
+            routeEl("route-confirm-finish-yes").disabled = busy;
+            routeEl("route-continue").hidden = true;
+            routeEl("route-finish").hidden = true;
+            if (kind==="continue") {
+                configureNavLink("route-confirm-next-yes",busy ? [] : upcoming);
+                configureNavLink("route-confirm-next-skip",upcoming);
+            }
+        }
+        function openRouteConfirmation(kind) {
+            routeConfirmation = {kind,adventure,cursor:adventure.cursor,count:adventure.count};
+            renderRoute();
+            routeEl("route-confirm-title").focus();
+        }
+        function advanceAdventure() {
+            if (!adventure) return;
+            routeConfirmation = null;
+            autoCandidate = null;
+            adventure.cursor += adventure.count;
+            adventure.count = Math.min(routeIds.length - adventure.cursor,adventure.singleStopMode ? 1 : MerryBrightRoutes.MAX_NAV_STOPS);
+        }
+        function completeGroup(kind,mark) {
+            if (!validConfirmation(kind)) return false;
+            const remaining = unmarkedGroup();
+            if (mark && remaining.some(d=>pending.has(d.id))) return false;
+            routeConfirmation = null;
+            if (mark && remaining.length) {
+                // Local visit state is saved synchronously before an external Maps
+                // handoff. Defer UI redraw so the clicked link keeps its URL.
+                void markVisits(remaining.map(d=>d.id),"group",false,kind==="continue");
+            }
+            if (kind==="continue") {
+                advanceAdventure();
+                setTimeout(renderDisplays,0);
+            } else {
+                endAdventure(true);
+            }
+            return true;
         }
         function navClick(id, handler) {
             routeEl(id).addEventListener("click", event => {
@@ -1077,13 +1165,33 @@ const MerryBrightAPI = (() => {
             }
         });
         navClick("route-next-stop", () => {
-            if (adventure) { adventure.count = 1; adventure.singleStopMode = true; autoCandidate = null; }
+            if (adventure) { routeConfirmation = null; adventure.count = 1; adventure.singleStopMode = true; autoCandidate = null; }
         });
-        navClick("route-continue", () => {
-            if (!adventure) return;
-            autoCandidate = null;
-            adventure.cursor += adventure.count;
-            adventure.count = Math.min(routeIds.length - adventure.cursor,adventure.singleStopMode ? 1 : MerryBrightRoutes.MAX_NAV_STOPS);
+        routeEl("route-continue").addEventListener("click", event => {
+            if (!loaded || !adventure || !routeEl("route-continue").hasAttribute("href")) {
+                event.preventDefault();
+                return;
+            }
+            if (unmarkedGroup().length) {
+                event.preventDefault();
+                openRouteConfirmation("continue");
+            } else {
+                advanceAdventure();
+                setTimeout(renderDisplays,0);
+            }
+        });
+        [["route-confirm-next-yes",true],["route-confirm-next-skip",false]].forEach(([id,mark]) => {
+            routeEl(id).addEventListener("click", event => {
+                if (!routeEl(id).hasAttribute("href") || !completeGroup("continue",mark)) event.preventDefault();
+            });
+        });
+        routeEl("route-confirm-finish-yes").addEventListener("click", () => completeGroup("finish",true));
+        routeEl("route-confirm-finish-skip").addEventListener("click", () => completeGroup("finish",false));
+        routeEl("route-confirm-back").addEventListener("click", () => {
+            const kind = routeConfirmation && routeConfirmation.kind;
+            routeConfirmation = null;
+            renderRoute();
+            if (kind) routeEl(kind==="continue" ? "route-continue" : "route-finish").focus();
         });
         function endAdventure(finished) {
             resetRoute();
@@ -1092,7 +1200,11 @@ const MerryBrightAPI = (() => {
                 : "Adventure ended. Your marked visits are still saved.";
             renderDisplays();
         }
-        routeEl("route-finish").addEventListener("click", () => endAdventure(true));
+        routeEl("route-finish").addEventListener("click", () => {
+            if (!loaded || !adventure || adventure.cursor+adventure.count!==routeIds.length) return;
+            if (unmarkedGroup().length) openRouteConfirmation("finish");
+            else endAdventure(true);
+        });
         routeEl("route-end").addEventListener("click", () => endAdventure(false));
 
         function setStatus(message) {
@@ -1295,7 +1407,7 @@ const MerryBrightAPI = (() => {
             }
         }
 
-        async function markVisits(ids, source, keepPopup) {
+        async function markVisits(ids, source, keepPopup, deferRedraw=false) {
             if (!loaded) return;
             const targets = [...new Set(ids)].map(id=>displays.find(d=>d.id===id))
                 .filter(d=>d && !visited.has(d.id) && !pending.has(d.id));
@@ -1308,7 +1420,8 @@ const MerryBrightAPI = (() => {
             // Save personal progress first, then serialize community writes.
             targets.forEach(d=>{visited.add(d.id);pending.add(d.id);});
             const savedLocally = saveVisited();
-            const redraw = () => keepPopup ? reopen(targets[0].id) : renderDisplays();
+            const draw = () => keepPopup ? reopen(targets[0].id) : renderDisplays();
+            const redraw = () => deferRedraw ? setTimeout(draw,0) : draw();
             redraw();
             message(targets.length + (targets.length === 1 ? " visit marked" : " visits marked") + ". Saving community counts…");
             let failed = 0;
