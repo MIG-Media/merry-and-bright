@@ -10,6 +10,7 @@
 
     <title>Share a Display | Merry & Bright</title>
 
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <style>
         :root {
             --background: #0b1828;
@@ -252,6 +253,13 @@
                 font-size: 30px;
             }
         }
+    
+        #pinMap {height: 330px; border-radius: 10px; color:#142031;}
+        .methods {display:grid; gap:10px; margin-bottom:18px;}
+        .methods label {border:1px solid var(--border); border-radius:10px; padding:12px; cursor:pointer;}
+        .methods input {accent-color:var(--gold);}
+        .smallButton {font-size:14px; padding:10px; margin:8px 0;}
+        #pinStatus {overflow-wrap:anywhere;}
     </style>
 </head>
 
@@ -293,10 +301,22 @@
         <section class="panel">
 
             <h2>📍 Display Location</h2>
+            <div class="methods" role="group" aria-label="Location method">
+                <label><input type="radio" name="locationMethod" value="ADDRESS" checked> Enter a street address</label>
+                <label><input type="radio" name="locationMethod" value="PIN"> Place a pin on the map</label>
+            </div>
+            <div id="pinPanel" hidden>
+                <p class="help">Tap the map or drag the marker to the display. The circle shows our coverage area.</p>
+                <div id="pinMap" aria-label="Display location map"></div>
+                <button type="button" class="smallButton" id="locate">Use my current location</button>
+                <p id="pinStatus" role="status">No location selected.</p>
+                <label class="check"><input type="checkbox" id="pinConfirmed" disabled> I confirm this pin marks the display location.</label>
+            </div>
 
+            <div id="addressPanel">
             <div class="field">
                 <label for="street">
-                    Street address *
+                    <span id="streetLabel">Street address *</span>
                 </label>
 
                 <input
@@ -304,7 +324,7 @@
                     id="street"
                     placeholder="123 Main Street"
                     autocomplete="off"
-                    maxlength="150"
+                    maxlength="120"
                     required>
 
                 <p class="help">
@@ -315,7 +335,7 @@
             </div>
 
             <div class="field">
-                <label for="zip">ZIP code *</label>
+                <label for="zip"><span id="zipLabel">ZIP code *</span></label>
 
                 <input
                     type="text"
@@ -333,6 +353,7 @@
                 and must be within our local
                 coverage area.
             </p>
+            </div>
 
         </section>
 
@@ -485,7 +506,7 @@
             </label>
 
             <div class="notice">
-                Submitted display addresses may
+                Submitted display locations and any supplied addresses may
                 appear on our public map.
 
                 Please respect private property
@@ -537,6 +558,7 @@
 
 </footer>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="api.js"></script>
 
 <script>
@@ -564,6 +586,43 @@
 
     let available = false;
     let submitting = false;
+    const street = document.getElementById("street"), zip = document.getElementById("zip");
+    const pinPanel = document.getElementById("pinPanel"), pinConfirmed = document.getElementById("pinConfirmed"), pinStatus = document.getElementById("pinStatus");
+    const center = [39.9403,-82.0132];
+    let map, marker, selected = null, radius = 12;
+    function method() {return form.querySelector('input[name="locationMethod"]:checked').value;}
+    function inCoverage(p) {return map.distance(center,p) <= radius*1609.344;}
+    function selectPin(p) {
+        selected = L.latLng(p); pinConfirmed.checked=false;
+        if(!marker) {marker=L.marker(selected,{draggable:true}).addTo(map); marker.on("dragend",()=>selectPin(marker.getLatLng()));}
+        else marker.setLatLng(selected);
+        const valid=inCoverage(selected);
+        pinConfirmed.disabled=!valid;
+        pinStatus.textContent=valid?`Selected: ${selected.lat.toFixed(6)}, ${selected.lng.toFixed(6)}`:"Outside our coverage area. Choose another location.";
+    }
+    function updateMethod() {
+        const pin=method()==="PIN";
+        pinPanel.hidden=!pin;
+        street.required=zip.required=!pin;
+        document.getElementById("addressPanel").hidden=pin;
+        street.disabled=zip.disabled=pin;
+        pinConfirmed.required=pin;
+        if(pin) {
+            if(!window.L) {pinStatus.textContent="Map unavailable. Please use an address or reload.";return;}
+            if(!map) {
+                map=L.map("pinMap").setView(center,12);
+                L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+                L.circle(center,{radius:radius*1609.344,color:"#254b3e",fillOpacity:0.04}).addTo(map);
+                map.on("click",e=>selectPin(e.latlng));
+            }
+            requestAnimationFrame(()=>map.invalidateSize());
+        }
+    }
+    form.querySelectorAll('input[name="locationMethod"]').forEach(el=>el.addEventListener("change",updateMethod));
+    document.getElementById("locate").addEventListener("click",()=>{
+        if(!map || !navigator.geolocation) {pinStatus.textContent="Location unavailable. Tap the map instead.";return;}
+        navigator.geolocation.getCurrentPosition(p=>{if(method()!=="PIN" || submitting)return;const point=[p.coords.latitude,p.coords.longitude];map.setView(point,17);selectPin(point);},()=>{pinStatus.textContent="Unable to get your location. Tap the map instead.";},{enableHighAccuracy:true,timeout:10000});
+    });
 
     function updateRadioField() {
 
@@ -618,6 +677,7 @@
                 return;
             }
 
+            radius = Number(status.radiusMiles) || 12;
             available = true;
 
             availability.hidden = true;
@@ -650,14 +710,11 @@
             ).map(input => input.value);
 
             const payload = {
+                locationMethod: method(),
 
-                street: document
-                    .getElementById("street")
-                    .value.trim(),
+                street: method()==="ADDRESS" ? street.value.trim() : "",
 
-                zip: document
-                    .getElementById("zip")
-                    .value.trim(),
+                zip: method()==="ADDRESS" ? zip.value.trim() : "",
 
                 features: features,
 
@@ -682,14 +739,13 @@
                     .checked
             };
 
-            if (!payload.street) {
-
-                showMessage(
-                    "Please enter a street address.",
-                    false
-                );
-
-                return;
+            if (payload.locationMethod === "PIN") {
+                if (!selected || !inCoverage(selected) || !pinConfirmed.checked) {
+                    showMessage("Choose and confirm a pin within our coverage area.", false); return;
+                }
+                Object.assign(payload,{lat:selected.lat,lng:selected.lng,pinConfirmed:true});
+            } else if (!payload.street || !payload.zip) {
+                showMessage("Please enter a street address and ZIP code.",false);return;
             }
 
             if (payload.radioFrequency) {
@@ -731,6 +787,11 @@
                     );
 
                 form.reset();
+                selected=null;
+                if(marker){marker.remove();marker=null;}
+                pinConfirmed.disabled=true;
+                pinStatus.textContent="No location selected.";
+                updateMethod();
                 updateRadioField();
 
                 showMessage(
@@ -743,9 +804,8 @@
             } catch (error) {
 
                 showMessage(
-                    error.message ||
-                    "Unable to confirm your submission. " +
-                    "Please try again later.",
+                    (error.message || "Unable to confirm your submission. Please try again later.") +
+                    (payload.locationMethod === "ADDRESS" ? "\nIf the address cannot be located, select Place a pin on the map. Your details will be retained." : ""),
                     false
                 );
 
@@ -761,6 +821,7 @@
         }
     );
 
+    updateMethod();
     updateRadioField();
     checkAvailability();
 

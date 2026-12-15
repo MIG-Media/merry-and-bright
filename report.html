@@ -11,6 +11,7 @@
 <body>
 <header><a href="index.html">Merry &amp; Bright</a><p>A little Christmas cheer, close to home.</p></header>
 <main>
+
 <a href="map.html">&larr; Back to the lights</a>
 <h1>Report a Display</h1>
 <p>Help us keep Merry &amp; Bright accurate and enjoyable for everyone.</p>
@@ -57,6 +58,14 @@ function updateButton(){button.disabled = !ready || busy || !reason.value;}
 function showMessage(text,kind){message.textContent=text;message.className='notice '+kind;message.hidden=false;}
 reason.addEventListener('change',updateButton);
 details.addEventListener('input',()=>{document.getElementById('count').textContent=details.value.length+' / 250 characters';});
+function displayLabel(display) {
+    const name = String(display.address || "").trim() || "Christmas Display";
+    if (name !== "Christmas Display") return name;
+    const lat = Number(display.lat), lng = Number(display.lng);
+    if (display.lat == null || display.lng == null || display.lat === "" || display.lng === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) return name;
+    return name + " (" + lat.toFixed(6) + ", " + lng.toFixed(6) + ")";
+}
+
 async function initialize(){
   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(displayId)){
     availability.textContent='Please select a valid display from the map.';return;
@@ -68,7 +77,7 @@ async function initialize(){
     const result=await MerryBrightAPI.getDisplays();
     const display=result.displays.find(row=>row.id===displayId);
     if(!display){availability.textContent='This display is no longer available.';return;}
-    document.getElementById('address').textContent=display.address;
+    document.getElementById('address').textContent=displayLabel(display);
     availability.hidden=true;form.hidden=false;ready=true;updateButton();
   }catch(error){availability.textContent='Unable to load this display. Please return to the map and try again.';}
 }

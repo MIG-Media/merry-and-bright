@@ -267,6 +267,7 @@
 </header>
 
 <main>
+
     <a class="back" href="map.html">&larr; Back to the map</a>
     <h1>Remove My Property</h1>
     <p class="intro">We respect your privacy. If you would prefer not to participate in Merry &amp; Bright, you may request removal of your property.</p>
@@ -327,7 +328,15 @@
         message.focus();
     }
 
-    async function initialize() {
+    function displayLabel(display) {
+    const name = String(display.address || "").trim() || "Christmas Display";
+    if (name !== "Christmas Display") return name;
+    const lat = Number(display.lat), lng = Number(display.lng);
+    if (display.lat == null || display.lng == null || display.lat === "" || display.lng === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) return name;
+    return name + " (" + lat.toFixed(6) + ", " + lng.toFixed(6) + ")";
+}
+
+async function initialize() {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(displayId)) {
             availability.textContent = "Please select a property from the Christmas lights map.";
             return;
@@ -346,7 +355,7 @@
                 availability.textContent = "This display is no longer available on the map.";
                 return;
             }
-            document.getElementById("address").textContent = display.address;
+            document.getElementById("address").textContent = displayLabel(display);
             available = true;
             availability.hidden = true;
             form.hidden = false;
