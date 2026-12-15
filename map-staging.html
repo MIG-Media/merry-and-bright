@@ -344,10 +344,10 @@
 <body>
 
     <header>
-        <a class="brand" href="index.html">
+        <a class="brand" href="map-staging.html">
             ❄ Merry &amp; Bright
         </a>
-        <a class="home-link" href="index.html">Home</a>
+        <a class="home-link" href="map-staging.html">Staging Map</a>
     </header>
 
     <section class="intro">
@@ -427,7 +427,7 @@ const MerryBrightAPI = (() => {
      return result;
    } finally {clearTimeout(timer);}
  }
- return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id})};
+ return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
 })();
 </script>
     <script>
@@ -621,14 +621,12 @@ const MerryBrightAPI = (() => {
             const removal = document.createElement("a");
             removal.className = "remove-property";
             removal.textContent = "Remove My Property";
-            removal.removeAttribute("href");
-            removal.textContent = "Remove My Property (staging test pending)";
-            removal.setAttribute("aria-disabled", "true");
+            removal.href = "remove-staging.html?id=" + encodeURIComponent(display.id);
             content.appendChild(removal);
             const reportLink = document.createElement("a");
             reportLink.className = "remove-property";
-            reportLink.textContent = "Report an issue (staging test pending)";
-            reportLink.setAttribute("aria-disabled", "true");
+            reportLink.textContent = "Report an issue with this display";
+            reportLink.href = "report-staging.html?id=" + encodeURIComponent(display.id);
             content.appendChild(reportLink);
 
             return content;
