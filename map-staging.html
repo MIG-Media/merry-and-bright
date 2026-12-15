@@ -350,6 +350,14 @@
 .route-panel button { margin: 4px 4px 4px 0; }
 .route-panel [role=status] { color: var(--gold); }
 .route-add { margin-top: 6px; }
+[hidden] { display:none !important; }
+.route-nav-link { display:inline-block; background:var(--evergreen); color:var(--snow); border:1px solid #527566; border-radius:8px; padding:12px 14px; font-size:14px; font-weight:bold; text-decoration:none; margin:4px 4px 4px 0; }
+.route-nav-link:hover { border-color:var(--gold); }
+.route-nav-link[aria-disabled="true"] { opacity:0.55; cursor:not-allowed; }
+.route-nav-link.secondary { background:transparent; border-color:#516573; }
+.route-current { color:var(--gold); font-weight:bold; }
+.route-past { color:var(--frost); }
+.route-panel #route-feedback:empty { display:none; }
 @media(max-width:480px){ .display-card { flex-wrap:wrap; } .route-panel { margin: 12px 14px; } }
 </style>
 </head>
@@ -386,19 +394,31 @@
         </label>
     </div>
 
-    <details class="route-panel">
-<summary>Build My Route<span id="route-summary" role="status"></span></summary>
-<p>Select displays from their map popups or the list below. Up to 20 stops.</p>
-<label class="filter"><input type="checkbox" id="route-skip" checked> Skip previously visited displays</label>
-<label class="filter"><input type="checkbox" id="route-round"> Return to starting location</label>
-<button id="route-start">Use my current location</button>
-<button id="route-center" class="secondary">Use map center as start</button>
-<p id="route-origin">Starting location not selected.</p>
-<ol id="route-stops"></ol>
-<button id="route-optimize">Optimize route</button>
-<button id="route-clear" class="secondary">Clear route</button>
-<p>Preview only. Lines connect stops directly, not along roads. Driving estimates are approximate. Navigation is coming in the next step.</p>
-</details>
+    <details class="route-panel" id="route-panel">
+        <summary>Build My Route<span id="route-summary" role="status"></span></summary>
+        <div id="route-planner-controls">
+            <p>Select displays from the map or list. Up to 20 stops.</p>
+            <label class="filter"><input type="checkbox" id="route-skip" checked> Skip previously visited displays</label>
+            <p id="route-origin" role="status">Starting from your current location (when available).</p>
+            <button id="route-optimize" disabled>Optimize route</button>
+            <button id="route-clear" class="secondary" disabled>Clear route</button>
+            <a id="route-start" class="route-nav-link" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1">Start Adventure</a>
+            <p>Route lines and travel times are estimates. Google Maps provides actual driving directions and starts from your device's location.</p>
+        </div>
+        <div id="route-active" hidden>
+            <p id="route-nav-status" role="status"></p>
+            <p id="route-next-name"></p>
+            <a id="route-reopen" class="route-nav-link secondary" target="_blank" rel="noopener noreferrer">Reopen current directions</a>
+            <a id="route-next-stop" class="route-nav-link secondary" target="_blank" rel="noopener noreferrer">Navigate to Next Stop Only</a>
+            <p>Return here after finishing the current directions. Select Continue Adventure for the next group of stops. If Google Maps doesn't show all the stops, use Next Stop Only before continuing. This switches to one stop at a time.</p>
+            <a id="route-continue" class="route-nav-link" target="_blank" rel="noopener noreferrer">Continue Adventure</a>
+            <button id="route-finish" hidden>Finish Adventure</button>
+            <button id="route-end" class="secondary">End Adventure</button>
+            <p>Navigation progress does not mark displays visited. Mark visits manually. Let a passenger operate the map, or pull over safely.</p>
+        </div>
+        <ol id="route-stops"></ol>
+        <p id="route-feedback" role="status"></p>
+    </details>
 <div class="map-section">
         <div id="map" aria-label="Christmas lights map"></div>
     </div>
@@ -456,7 +476,7 @@ const MerryBrightAPI = (() => {
  return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
 })();
 </script>
-    <script src="routes.js"></script>
+    <script src="routes.js?v=24e"></script>
     <script>
         const CENTER = [39.9403, -82.0132];
         const RADIUS = 19312.128;
@@ -517,7 +537,7 @@ const MerryBrightAPI = (() => {
                     notice(status.maintenance ? "We're getting ready to spread some Christmas cheer! Please check back soon." : "The Christmas season has ended. See you next year!");
                     return;
                 }
-                if (routeSeason !== String(status.season)) { routeIds = []; routeOrigin = null; routeEl("route-origin").textContent = "Starting location not selected."; routeSeason = String(status.season); }
+                if (routeSeason !== String(status.season)) { resetRoute(); routeSeason = String(status.season); }
                 STORAGE_KEY = "merryBrightStagingVisited_" + status.season;
                 CHEER_KEY = "merryBrightStagingCheered_" + status.season;
                 visited = readSet(STORAGE_KEY);
@@ -527,7 +547,13 @@ const MerryBrightAPI = (() => {
                 displays = result.displays.filter(row => row.id && row.lat != null && row.lng != null && row.lat !== "" && row.lng !== "" && Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.lng)) && Math.abs(Number(row.lat)) <= 90 && Math.abs(Number(row.lng)) <= 180).map(row => ({
                     id: String(row.id), name: String(row.address || "").trim() || "Christmas Display", lat: Number(row.lat), lng: Number(row.lng), details: describe(row), cheerCount: Math.max(0, Number(row.cheerCount) || 0), visitCount: Math.max(0, Number(row.visitCount) || 0)
                 }));
+                // Never continue a stale route to a display that was removed or hidden.
+                if (adventure && routeCandidates().length !== routeIds.length) {
+                    resetRoute();
+                    routeEl("route-feedback").textContent = "A display is no longer available. Please build a new route.";
+                }
                 loaded = true;
+                if (routeEl("route-panel").open || routeIds.length) ensureRouteOrigin();
                 notice(displays.length ? "" : "No displays have been shared yet. Be the first to share one!");
             } catch (error) {
                 notice("Unable to load displays. Please try Refresh Displays.");
@@ -573,69 +599,210 @@ const MerryBrightAPI = (() => {
         const displayLayer = L.layerGroup().addTo(map);
         const routeLayer = L.layerGroup().addTo(map);
         let routeIds = [], routeOrigin = null, routeSeason = "";
+        let originMode = "idle", originRequest = 0, lastLocationFix = 0;
+        let adventure = null;
         const routeEl = id => document.getElementById(id);
+        const routeEngineReady = () => typeof MerryBrightRoutes !== "undefined" &&
+            typeof MerryBrightRoutes.navigationUrl === "function";
         function routeCandidates() {
             return routeIds.map(id => displays.find(d => d.id === id)).filter(Boolean);
         }
+        function resetRoute() {
+            routeIds = [];
+            routeOrigin = null;
+            originMode = "idle";
+            originRequest++;
+            adventure = null;
+        }
+        function ensureRouteOrigin() {
+            if (!loaded || adventure || originMode !== "idle") return;
+            if (userLocation && Date.now() - lastLocationFix < 30000) {
+                routeOrigin = {lat:userLocation.lat,lng:userLocation.lng};
+                originMode = "gps";
+                renderRoute();
+                return;
+            }
+            const requestId = ++originRequest;
+            originMode = "finding";
+            renderRoute();
+            function fallback() {
+                if (requestId !== originRequest || originMode !== "finding") return;
+                const c = map.getCenter();
+                routeOrigin = {lat:c.lat,lng:c.lng};
+                originMode = "fallback";
+                renderRoute();
+            }
+            if (!navigator.geolocation) { fallback(); return; }
+            // One fix for planning only; Find Me remains the independent live GPS control.
+            try {
+                navigator.geolocation.getCurrentPosition(position => {
+                    if (requestId !== originRequest || originMode !== "finding") return;
+                    routeOrigin = {lat:position.coords.latitude,lng:position.coords.longitude};
+                    originMode = "gps";
+                    renderRoute();
+                }, fallback, {enableHighAccuracy:true,maximumAge:5000,timeout:12000});
+                // Some browsers leave permission prompts pending without a timeout.
+                setTimeout(fallback, 15000);
+            } catch (error) { fallback(); }
+        }
         function routeToggle(id) {
-            if (!loaded || !displays.some(d => d.id === id)) return;
+            if (!loaded || adventure || !routeEngineReady() || !displays.some(d => d.id === id)) return;
             if (routeIds.includes(id)) routeIds = routeIds.filter(x => x !== id);
             else {
                 if (routeEl("route-skip").checked && visited.has(id)) return;
                 if (routeIds.length >= MerryBrightRoutes.MAX_STOPS) { setStatus("Maximum 20 route stops."); return; }
                 routeIds.push(id);
+                routeEl("route-feedback").textContent = "";
+                ensureRouteOrigin();
             }
             renderDisplays();
         }
         function routeButton(display) {
             const b = document.createElement("button");
             b.className = "secondary route-add";
-            b.textContent = routeIds.includes(display.id) ? "Remove from route" : "Add to route";
-            b.disabled = !loaded || typeof MerryBrightRoutes === "undefined" || (!routeIds.includes(display.id) && routeEl("route-skip").checked && visited.has(display.id));
+            b.textContent = routeIds.includes(display.id) ? (adventure ? "In adventure" : "Remove from route") : "Add to route";
+            b.disabled = !loaded || !routeEngineReady() || Boolean(adventure) ||
+                (!routeIds.includes(display.id) && routeEl("route-skip").checked && visited.has(display.id));
             b.addEventListener("click", () => routeToggle(display.id));
             return b;
+        }
+        function configureNavLink(id, stops) {
+            const link = routeEl(id);
+            if (!stops.length) {
+                link.removeAttribute("href");
+                link.setAttribute("aria-disabled","true");
+                link.tabIndex = -1;
+                return;
+            }
+            link.href = MerryBrightRoutes.navigationUrl(stops);
+            link.removeAttribute("aria-disabled");
+            link.removeAttribute("tabindex");
         }
         function renderRoute() {
             routeLayer.clearLayers();
             const list = routeEl("route-stops"); list.replaceChildren();
             const summary = routeEl("route-summary");
-            if (!loaded || typeof MerryBrightRoutes === "undefined") {
+            const available = loaded && routeEngineReady();
+            const planner = routeEl("route-planner-controls");
+            const active = routeEl("route-active");
+            const originText = {
+                idle:"Starting from your current location (when available).",
+                finding:"Finding your current location…",
+                gps:"Starting from your current location.",
+                fallback:"Current location unavailable. Route estimates are based on the map center."
+            };
+            routeEl("route-origin").textContent = originText[originMode];
+            planner.hidden = Boolean(adventure);
+            active.hidden = !adventure || !available;
+            routeEl("route-skip").disabled = !available || Boolean(adventure);
+            routeEl("route-clear").disabled = !available || !routeIds.length || Boolean(adventure);
+            routeEl("route-optimize").disabled = true;
+            configureNavLink("route-start", []);
+            configureNavLink("route-reopen", []);
+            configureNavLink("route-next-stop", []);
+            configureNavLink("route-continue", []);
+            if (!available) {
                 summary.textContent = "Route planner unavailable until displays load.";
-                routeEl("route-optimize").disabled = true;
                 return;
             }
-            routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
+            if (!adventure) {
+                routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
+            }
             const stops = routeCandidates();
-            routeEl("route-optimize").disabled = !routeOrigin || !stops.length;
-            stops.forEach(d => {
+            routeEl("route-clear").disabled = !stops.length || Boolean(adventure);
+            routeEl("route-optimize").disabled = Boolean(adventure) || !routeOrigin || !stops.length;
+            stops.forEach((d,i) => {
                 const li = document.createElement("li");
-                li.append(document.createTextNode(d.name + " — " + d.details), routeButton(d));
+                li.append(document.createTextNode(d.name + " — " + d.details));
+                if (!adventure) li.append(routeButton(d));
+                else {
+                    if (i < adventure.cursor) li.classList.add("route-past");
+                    else if (i < adventure.cursor + adventure.count) li.classList.add("route-current");
+                    if (visited.has(d.id)) li.append(document.createTextNode(" • Visited"));
+                }
                 list.appendChild(li);
             });
             const coords = stops.map(d => [d.lat,d.lng]);
             if (routeOrigin) coords.unshift([routeOrigin.lat,routeOrigin.lng]);
-            if (routeOrigin && stops.length && routeEl("route-round").checked) coords.push([routeOrigin.lat,routeOrigin.lng]);
             if (coords.length > 1) L.polyline(coords,{color:"#d9bd83",weight:4,dashArray:"7 7",interactive:false}).addTo(routeLayer);
-            summary.textContent = stops.length + " / 20 stops selected";
-            if (routeOrigin && stops.length) {
-                const e = MerryBrightRoutes.estimate(routeOrigin,stops,{roundTrip:routeEl("route-round").checked});
-                summary.textContent += " • Approx. " + e.estimatedMiles.toFixed(1) + " miles • " + Math.ceil(e.totalMinutes) + " min including viewing";
+            if (!adventure) {
+                summary.textContent = stops.length + " / " + MerryBrightRoutes.MAX_STOPS + " stops selected";
+                if (routeOrigin && stops.length) {
+                    const e = MerryBrightRoutes.estimate(routeOrigin,stops);
+                    summary.textContent += " • Approx. " + e.estimatedMiles.toFixed(1) + " miles • " + Math.ceil(e.totalMinutes) + " min including viewing";
+                }
+                if (stops.length && originMode !== "finding") {
+                    configureNavLink("route-start", MerryBrightRoutes.segments(stops)[0]);
+                }
+                return;
             }
+            const current = stops.slice(adventure.cursor,adventure.cursor + adventure.count);
+            const nextIndex = adventure.cursor + adventure.count;
+            const upcoming = stops.slice(nextIndex,nextIndex + (adventure.singleStopMode ? 1 : MerryBrightRoutes.MAX_NAV_STOPS));
+            summary.textContent = "Adventure in progress • " + adventure.cursor + " of " + stops.length + " stops completed in navigation";
+            routeEl("route-nav-status").textContent = "Current directions: stop " +
+                (adventure.cursor + 1) + (current.length > 1 ? "–" + nextIndex : "") + " of " + stops.length + "." + (adventure.singleStopMode ? " One stop at a time." : "");
+            routeEl("route-next-name").textContent = "Next planned stop: " + current[0].name;
+            configureNavLink("route-reopen", current);
+            configureNavLink("route-next-stop", current.slice(0,1));
+            configureNavLink("route-continue", upcoming);
+            routeEl("route-continue").hidden = !upcoming.length;
+            routeEl("route-finish").hidden = Boolean(upcoming.length);
+            routeEl("route-next-stop").hidden = current.length === 1;
         }
-        routeEl("route-start").addEventListener("click", () => {
-            if (!userLocation || watchId === null) { findMe(); setStatus("Wait for GPS, then select Use my current location again."); return; }
-            routeOrigin = {lat:userLocation.lat,lng:userLocation.lng}; routeEl("route-origin").textContent = "Start: current location (fixed)."; renderRoute();
+        function navClick(id, handler) {
+            routeEl(id).addEventListener("click", event => {
+                const link = routeEl(id);
+                if (!loaded || !routeEngineReady() || !link.hasAttribute("href")) {
+                    event.preventDefault();
+                    return;
+                }
+                // Let the actual link open Google Maps (including app handoff).
+                // Re-render only after the browser has handled the link.
+                handler();
+                setTimeout(renderDisplays,0);
+            });
+        }
+        routeEl("route-panel").addEventListener("toggle", () => {
+            if (routeEl("route-panel").open) ensureRouteOrigin();
         });
-        routeEl("route-center").addEventListener("click", () => {
-            const c = map.getCenter(); routeOrigin = {lat:c.lat,lng:c.lng}; routeEl("route-origin").textContent = "Start: selected map center (fixed)."; renderRoute();
+        routeEl("route-clear").addEventListener("click", () => {
+            resetRoute();
+            routeEl("route-feedback").textContent = "";
+            renderDisplays();
         });
-        routeEl("route-clear").addEventListener("click", () => { routeIds = []; routeOrigin = null; routeEl("route-origin").textContent = "Starting location not selected."; renderDisplays(); });
         routeEl("route-skip").addEventListener("change", renderDisplays);
-        routeEl("route-round").addEventListener("change", renderRoute);
         routeEl("route-optimize").addEventListener("click", () => {
-            if (!loaded || !routeOrigin) return;
-            routeIds = MerryBrightRoutes.optimize(routeOrigin,routeCandidates(),routeEl("route-round").checked).map(d=>d.id); renderDisplays();
+            if (!loaded || !routeOrigin || adventure || !routeEngineReady()) return;
+            routeIds = MerryBrightRoutes.optimize(routeOrigin,routeCandidates()).map(d=>d.id);
+            renderDisplays();
         });
+        navClick("route-start", () => {
+            const stops = routeCandidates();
+            if (!adventure && stops.length) {
+                adventure = {cursor:0,count:Math.min(stops.length,MerryBrightRoutes.MAX_NAV_STOPS),singleStopMode:false};
+                originRequest++;
+                routeEl("route-feedback").textContent = "";
+                routeEl("route-panel").open = true;
+            }
+        });
+        navClick("route-next-stop", () => {
+            if (adventure) { adventure.count = 1; adventure.singleStopMode = true; }
+        });
+        navClick("route-continue", () => {
+            if (!adventure) return;
+            adventure.cursor += adventure.count;
+            adventure.count = Math.min(routeIds.length - adventure.cursor,adventure.singleStopMode ? 1 : MerryBrightRoutes.MAX_NAV_STOPS);
+        });
+        function endAdventure(finished) {
+            resetRoute();
+            routeEl("route-feedback").textContent = finished
+                ? "Adventure complete! Merry Christmas!"
+                : "Adventure ended. Your manually marked visits are still saved.";
+            renderDisplays();
+        }
+        routeEl("route-finish").addEventListener("click", () => endAdventure(true));
+        routeEl("route-end").addEventListener("click", () => endAdventure(false));
 
         function setStatus(message) {
             document.getElementById("status").textContent =
@@ -726,7 +893,7 @@ const MerryBrightAPI = (() => {
         }
 
         function renderDisplays() {
-            if (loaded) routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
+            if (loaded && !adventure) routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
             displayLayer.clearLayers();
             markers.clear();
 
@@ -884,6 +1051,13 @@ const MerryBrightAPI = (() => {
                 position.coords.longitude
             );
 
+            lastLocationFix = Date.now();
+            if (!adventure && (originMode === "finding" || originMode === "fallback")) {
+                routeOrigin = {lat:userLocation.lat,lng:userLocation.lng};
+                originMode = "gps";
+                originRequest++;
+                renderRoute();
+            }
             const accuracy = position.coords.accuracy;
 
             if (!userMarker) {

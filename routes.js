@@ -2,6 +2,7 @@
 const MerryBrightRoutes = (() => {
   'use strict';
   const MAX_STOPS = 20;
+  const MAX_NAV_STOPS = 4;
   function point(p) {
     if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number' || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat)>90 || Math.abs(p.lng)>180) throw new Error('Invalid coordinates.');
     return p;
@@ -35,5 +36,26 @@ const MerryBrightRoutes = (() => {
     const straightLineMiles=routeMiles(start,stops,roundTrip), estimatedMiles=straightLineMiles*roadFactor, drivingMinutes=estimatedMiles/speedMph*60, viewingMinutes=stops.length*viewMinutes;
     return {straightLineMiles,estimatedMiles,drivingMinutes,viewingMinutes,totalMinutes:drivingMinutes+viewingMinutes};
   }
-  return Object.freeze({MAX_STOPS,distanceMiles,uniqueStops,routeMiles,optimize,estimate});
+  // Four destinations = three intermediate waypoints and one final stop.
+  function segments(stops) {
+    const ordered = uniqueStops(stops);
+    if (ordered.length > MAX_STOPS) throw new Error('Maximum 20 displays per route.');
+    const result = [];
+    for (let i=0;i<ordered.length;i+=MAX_NAV_STOPS) result.push(ordered.slice(i,i+MAX_NAV_STOPS));
+    return result;
+  }
+  function navigationUrl(stops) {
+    const ordered = uniqueStops(stops);
+    if (!ordered.length || ordered.length > MAX_NAV_STOPS) throw new Error('Select 1 to 4 navigation stops.');
+    const coordinates = p => p.lat + ',' + p.lng;
+    const url = new URL('https://www.google.com/maps/dir/');
+    url.searchParams.set('api','1');
+    // Omit origin so Maps uses the device's location, not an estimate fallback.
+    url.searchParams.set('destination',coordinates(ordered[ordered.length-1]));
+    if (ordered.length > 1) url.searchParams.set('waypoints',ordered.slice(0,-1).map(coordinates).join('|'));
+    url.searchParams.set('travelmode','driving');
+    url.searchParams.set('dir_action','navigate');
+    return url.toString();
+  }
+  return Object.freeze({MAX_STOPS,MAX_NAV_STOPS,distanceMiles,uniqueStops,routeMiles,optimize,estimate,segments,navigationUrl});
 })();
