@@ -365,6 +365,10 @@
 .surprise-row select:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
 .surprise-row select:disabled { opacity:.55; }
 .surprise-controls p { margin:5px 0 0; color:var(--frost); }
+.route-visit-controls { border-block:1px solid var(--border); padding:8px 0; margin:10px 0; }
+.route-visit-controls p { margin:5px 0; }
+#route-visit-message:empty { display:none; }
+#route-auto-status { font-size:13px; }
 @media(max-width:480px){ .display-card { flex-wrap:wrap; } .route-panel { margin: 12px 14px; } }
 </style>
 </head>
@@ -424,16 +428,27 @@
             <a id="route-start" class="route-nav-link" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1">Start Adventure</a>
             <p>Route lines and travel times are estimates. Google Maps provides actual driving directions and starts from your device's location.</p>
         </div>
+        <div id="route-auto-controls" class="route-visit-controls" hidden>
+            <label class="filter"><input type="checkbox" id="route-auto"> Automatically mark nearby route stops visited</label>
+            <p id="route-auto-status" role="status">Off</p>
+            <p>Only during an active adventure, with this map visible. GPS may miss stops while you use Google Maps. Turns off after two hours or when the adventure ends.</p>
+        </div>
         <div id="route-active" hidden>
             <p id="route-nav-status" role="status"></p>
             <p id="route-next-name"></p>
             <a id="route-reopen" class="route-nav-link secondary" target="_blank" rel="noopener noreferrer">Reopen current directions</a>
             <a id="route-next-stop" class="route-nav-link secondary" target="_blank" rel="noopener noreferrer">Navigate to Next Stop Only</a>
+            <div class="route-visit-controls">
+                <p id="route-group-visits" role="status"></p>
+                <button id="route-mark-group" class="secondary" type="button">Mark this group visited</button>
+                <p>Only mark the group if you actually saw all its displays. You can mark or undo individual stops below.</p>
+                <p id="route-visit-message" role="status"></p>
+            </div>
             <p>Return here after finishing the current directions. Select Continue Adventure for the next group of stops. If Google Maps doesn't show all the stops, use Next Stop Only before continuing. This switches to one stop at a time.</p>
             <a id="route-continue" class="route-nav-link" target="_blank" rel="noopener noreferrer">Continue Adventure</a>
             <button id="route-finish" hidden>Finish Adventure</button>
             <button id="route-end" class="secondary">End Adventure</button>
-            <p>Navigation progress does not mark displays visited. Mark visits manually. Let a passenger operate the map, or pull over safely.</p>
+            <p>Continuing or ending the route does not mark visits. Let a passenger operate the map, or pull over safely.</p>
         </div>
         <ol id="route-stops"></ol>
         <p id="route-feedback" role="status"></p>
@@ -546,6 +561,7 @@ const MerryBrightAPI = (() => {
             if (loading || pending.size) return;
             loading = true;
             surprisePending = null;
+            stopAutoWatch();
             document.getElementById("refresh").disabled = true;
             loaded = false;
             displays = [];
@@ -554,6 +570,7 @@ const MerryBrightAPI = (() => {
             try {
                 const status = await MerryBrightAPI.getStatus();
                 if (status.maintenance || !status.seasonOpen) {
+                    resetRoute();
                     notice(status.maintenance ? "We're getting ready to spread some Christmas cheer! Please check back soon." : "The Christmas season has ended. See you next year!");
                     return;
                 }
@@ -630,6 +647,7 @@ const MerryBrightAPI = (() => {
             return routeIds.map(id => displays.find(d => d.id === id)).filter(Boolean);
         }
         function resetRoute() {
+            resetAutoTracking();
             routeIds = [];
             routeOrigin = null;
             originMode = "idle";
@@ -637,6 +655,147 @@ const MerryBrightAPI = (() => {
             adventure = null;
             surprisePending = null;
         }
+        // Location is used locally; only a display ID goes through the existing visit API.
+        const AUTO_RADIUS_METERS = 45;
+        const AUTO_MAX_ACCURACY = 20;
+        const AUTO_MIN_SECONDS = 4;
+        const AUTO_MAX_GAP_SECONDS = 15;
+        let autoEnabled = false, autoWatchId = null, autoWatchToken = 0;
+        let autoCandidate = null, autoSuppressed = new Set();
+        let autoDeadline = 0, autoExpiryTimer = null;
+        let visitWriteTail = Promise.resolve();
+        function currentGroup() {
+            return adventure ? routeCandidates().slice(adventure.cursor,adventure.cursor+adventure.count) : [];
+        }
+        function stopAutoWatch() {
+            autoWatchToken++;
+            if (autoWatchId !== null) navigator.geolocation.clearWatch(autoWatchId);
+            autoWatchId = null;
+            autoCandidate = null;
+        }
+        function autoMessage(text) {
+            routeEl("route-auto-status").textContent = text;
+        }
+        function stopAutoWindow() {
+            if (autoExpiryTimer !== null) clearTimeout(autoExpiryTimer);
+            autoExpiryTimer = null;
+            autoDeadline = 0;
+        }
+        function expireAutoTracking() {
+            stopAutoWatch();
+            stopAutoWindow();
+            autoEnabled = false;
+            routeEl("route-auto").checked = false;
+            autoMessage("Auto visits turned off after two hours. Enable again if needed.");
+            renderRoute();
+        }
+        function startAutoWindow() {
+            stopAutoWindow();
+            autoDeadline = Date.now()+2*60*60*1000;
+            autoExpiryTimer = setTimeout(expireAutoTracking,2*60*60*1000);
+        }
+        function resetAutoTracking() {
+            stopAutoWatch();
+            stopAutoWindow();
+            autoEnabled = false;
+            autoSuppressed.clear();
+            autoMessage("Off");
+            routeEl("route-auto").checked = false;
+            routeEl("route-visit-message").textContent = "";
+        }
+        function autoCanRun() {
+            return autoEnabled && autoDeadline>Date.now() && loaded && Boolean(adventure) && document.visibilityState === "visible";
+        }
+        function syncAutoWatch() {
+            if (autoEnabled && adventure && autoDeadline && autoDeadline<=Date.now()) {
+                expireAutoTracking();
+                return;
+            }
+            if (!autoCanRun()) {
+                if (autoWatchId !== null) stopAutoWatch();
+                if (autoEnabled && adventure && document.visibilityState !== "visible") autoMessage("Paused while this map is not visible.");
+                else if (autoEnabled && !adventure) autoMessage("Ready to track during your adventure.");
+                return;
+            }
+            if (autoWatchId !== null) return;
+            if (!navigator.geolocation) {
+                stopAutoWindow();
+                autoEnabled = false;
+                routeEl("route-auto").checked = false;
+                autoMessage("GPS is unavailable. Use manual visit confirmation.");
+                renderRoute();
+                return;
+            }
+            const token = ++autoWatchToken;
+            autoMessage("Waiting for an accurate GPS fix…");
+            try {
+                autoWatchId = navigator.geolocation.watchPosition(position => {
+                    if (token === autoWatchToken) checkAutoVisit(position);
+                }, error => {
+                    if (token !== autoWatchToken) return;
+                    stopAutoWatch();
+                    stopAutoWindow();
+                    autoEnabled = false;
+                    routeEl("route-auto").checked = false;
+                    autoMessage("Location unavailable. Use manual confirmation, or enable automatic visits again.");
+                renderRoute();
+                }, {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+            } catch (error) {
+                stopAutoWatch();
+                stopAutoWindow();
+                autoEnabled = false;
+                routeEl("route-auto").checked = false;
+                autoMessage("Location unavailable. Use manual visit confirmation.");
+                renderRoute();
+            }
+        }
+        function checkAutoVisit(position) {
+            if (!autoCanRun()) {
+                autoCandidate = null;
+                if (autoEnabled && autoDeadline && autoDeadline<=Date.now()) expireAutoTracking();
+                return;
+            }
+            const now = Date.now();
+            const timestamp = Number(position.timestamp);
+            const c = position.coords || {};
+            if (!Number.isFinite(timestamp) || now-timestamp>10000 || timestamp-now>1000 ||
+                !Number.isFinite(c.latitude) || Math.abs(c.latitude)>90 ||
+                !Number.isFinite(c.longitude) || Math.abs(c.longitude)>180 ||
+                !Number.isFinite(c.accuracy) || c.accuracy<=0 || c.accuracy>AUTO_MAX_ACCURACY) {
+                autoCandidate = null;
+                autoMessage("Waiting for an accurate GPS fix…");
+                return;
+            }
+            const positionPoint = {lat:c.latitude,lng:c.longitude};
+            // Examine the closest known display, even if it was already visited or is
+            // not in this group. Never mark neighboring displays just because they overlap.
+            const nearest = displays.map(d=>({id:d.id,meters:MerryBrightRoutes.distanceMiles(positionPoint,d)*1609.344}))
+                .sort((a,b)=>a.meters-b.meters);
+            const first = nearest[0];
+            const other = nearest[1];
+            const group = currentGroup();
+            if (!first || first.meters>AUTO_RADIUS_METERS ||
+                (other && other.meters-first.meters<2*c.accuracy) ||
+                !group.some(d=>d.id===first.id) || visited.has(first.id) ||
+                pending.has(first.id) || autoSuppressed.has(first.id)) {
+                autoCandidate = null;
+                autoMessage("On • Watching for nearby stops in this group.");
+                return;
+            }
+            if (!autoCandidate || autoCandidate.id!==first.id ||
+                timestamp-autoCandidate.last>AUTO_MAX_GAP_SECONDS*1000 || timestamp<autoCandidate.last) {
+                autoCandidate = {id:first.id,first:timestamp,last:timestamp};
+                autoMessage("Checking a nearby route stop…");
+                return;
+            }
+            if (timestamp===autoCandidate.last) return; // Not a second GPS reading.
+            autoCandidate.last = timestamp;
+            if (timestamp-autoCandidate.first<AUTO_MIN_SECONDS*1000) return;
+            autoCandidate = null;
+            autoMessage("On • Nearby route stop marked visited.");
+            void markVisits([first.id], "auto", false);
+        }
+
         function ensureRouteOrigin() {
             if (!loaded || adventure || originMode !== "idle") return;
             if (userLocation && Date.now() - lastLocationFix < 30000) {
@@ -755,6 +914,9 @@ const MerryBrightAPI = (() => {
             routeEl("route-origin").textContent = originText[originMode];
             planner.hidden = Boolean(adventure);
             active.hidden = !adventure || !available;
+            routeEl("route-auto-controls").hidden = !available || !routeIds.length;
+            routeEl("route-auto").disabled = !available || !routeIds.length;
+            routeEl("route-auto").checked = autoEnabled;
             routeEl("route-skip").disabled = !available || Boolean(adventure);
             routeEl("route-clear").disabled = !available || !routeIds.length || Boolean(adventure);
             routeEl("route-optimize").disabled = true;
@@ -772,6 +934,9 @@ const MerryBrightAPI = (() => {
                 routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
             }
             const stops = routeCandidates();
+            routeEl("route-auto-controls").hidden = !stops.length;
+            routeEl("route-auto").disabled = !stops.length;
+            if (!stops.length && !adventure && autoEnabled) resetAutoTracking();
             routeEl("route-clear").disabled = !stops.length || Boolean(adventure);
             routeEl("route-optimize").disabled = Boolean(adventure) || !routeOrigin || !stops.length;
             stops.forEach((d,i) => {
@@ -782,6 +947,12 @@ const MerryBrightAPI = (() => {
                     if (i < adventure.cursor) li.classList.add("route-past");
                     else if (i < adventure.cursor + adventure.count) li.classList.add("route-current");
                     if (visited.has(d.id)) li.append(document.createTextNode(" • Visited"));
+                    const visit = document.createElement("button");
+                    visit.className = "secondary";
+                    visit.textContent = visited.has(d.id) ? "Undo visited" : "Mark visited";
+                    visit.disabled = pending.has(d.id);
+                    visit.addEventListener("click", () => toggleVisited(d.id,false));
+                    li.append(visit);
                 }
                 list.appendChild(li);
             });
@@ -801,8 +972,15 @@ const MerryBrightAPI = (() => {
             }
             const current = stops.slice(adventure.cursor,adventure.cursor + adventure.count);
             const nextIndex = adventure.cursor + adventure.count;
+            const marked = current.filter(d=>visited.has(d.id)).length;
+            routeEl("route-group-visits").textContent = marked + " of " + current.length + " displays marked visited in this group";
+            routeEl("route-mark-group").disabled = current.every(d=>visited.has(d.id)||pending.has(d.id));
+            routeEl("route-mark-group").textContent = marked === current.length
+                ? "Group marked visited"
+                : current.length === 1 ? "Mark this stop visited" : "Mark this group visited";
             const upcoming = stops.slice(nextIndex,nextIndex + (adventure.singleStopMode ? 1 : MerryBrightRoutes.MAX_NAV_STOPS));
-            summary.textContent = "Adventure in progress • " + adventure.cursor + " of " + stops.length + " stops completed in navigation";
+            summary.textContent = "Adventure in progress • " + adventure.cursor + " of " + stops.length + " stops completed in navigation" +
+                (autoEnabled ? " • Auto visits on" : "");
             routeEl("route-nav-status").textContent = "Current directions: stop " +
                 (adventure.cursor + 1) + (current.length > 1 ? "–" + nextIndex : "") + " of " + stops.length + "." + (adventure.singleStopMode ? " One stop at a time." : "");
             routeEl("route-next-name").textContent = "Next planned stop: " + current[0].name;
@@ -826,6 +1004,26 @@ const MerryBrightAPI = (() => {
                 setTimeout(renderDisplays,0);
             });
         }
+        routeEl("route-auto").addEventListener("change", () => {
+            autoEnabled = routeEl("route-auto").checked && loaded && routeIds.length>0;
+            if (!autoEnabled) { stopAutoWatch(); stopAutoWindow(); }
+            else if (adventure) startAutoWindow();
+            autoMessage(autoEnabled ? "Ready to track during your adventure." : "Off");
+            renderRoute();
+            syncAutoWatch();
+        });
+        routeEl("route-mark-group").addEventListener("click", () => {
+            if (!loaded || !adventure) return;
+            void markVisits(currentGroup().map(d=>d.id), "group", false);
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState !== "visible") {
+                stopAutoWatch();
+                if (autoEnabled && adventure) autoMessage("Paused while this map is not visible.");
+            } else {
+                syncAutoWatch();
+            }
+        });
         routeEl("route-panel").addEventListener("toggle", () => {
             if (routeEl("route-panel").open) ensureRouteOrigin();
         });
@@ -870,16 +1068,20 @@ const MerryBrightAPI = (() => {
             const stops = routeCandidates();
             if (!adventure && stops.length) {
                 adventure = {cursor:0,count:Math.min(stops.length,MerryBrightRoutes.MAX_NAV_STOPS),singleStopMode:false};
+                autoCandidate = null;
+                autoSuppressed.clear();
+                if (autoEnabled) startAutoWindow();
                 originRequest++;
                 routeEl("route-feedback").textContent = "";
                 routeEl("route-panel").open = true;
             }
         });
         navClick("route-next-stop", () => {
-            if (adventure) { adventure.count = 1; adventure.singleStopMode = true; }
+            if (adventure) { adventure.count = 1; adventure.singleStopMode = true; autoCandidate = null; }
         });
         navClick("route-continue", () => {
             if (!adventure) return;
+            autoCandidate = null;
             adventure.cursor += adventure.count;
             adventure.count = Math.min(routeIds.length - adventure.cursor,adventure.singleStopMode ? 1 : MerryBrightRoutes.MAX_NAV_STOPS);
         });
@@ -887,7 +1089,7 @@ const MerryBrightAPI = (() => {
             resetRoute();
             routeEl("route-feedback").textContent = finished
                 ? "Adventure complete! Merry Christmas!"
-                : "Adventure ended. Your manually marked visits are still saved.";
+                : "Adventure ended. Your marked visits are still saved.";
             renderDisplays();
         }
         routeEl("route-finish").addEventListener("click", () => endAdventure(true));
@@ -904,10 +1106,12 @@ const MerryBrightAPI = (() => {
                     STORAGE_KEY,
                     JSON.stringify([...visited])
                 );
+                return true;
             } catch (error) {
                 setStatus(
                     "Visit history cannot be saved on this browser."
                 );
+                return false;
             }
         }
 
@@ -1062,6 +1266,7 @@ const MerryBrightAPI = (() => {
 
             renderRoute();
             updateProgress();
+            syncAutoWatch();
         }
 
         function reopen(id) {
@@ -1090,30 +1295,60 @@ const MerryBrightAPI = (() => {
             }
         }
 
-        async function toggleVisited(id) {
-            if (!loaded || pending.has(id)) return;
-            const display = displays.find(d => d.id === id);
-            if (!display) return;
+        async function markVisits(ids, source, keepPopup) {
+            if (!loaded) return;
+            const targets = [...new Set(ids)].map(id=>displays.find(d=>d.id===id))
+                .filter(d=>d && !visited.has(d.id) && !pending.has(d.id));
+            if (!targets.length) return;
+            const message = text => {
+                if (source==="manual" && keepPopup) setStatus(text);
+                else if (adventure) routeEl("route-visit-message").textContent = text;
+                else setStatus(text);
+            };
+            // Save personal progress first, then serialize community writes.
+            targets.forEach(d=>{visited.add(d.id);pending.add(d.id);});
+            const savedLocally = saveVisited();
+            const redraw = () => keepPopup ? reopen(targets[0].id) : renderDisplays();
+            redraw();
+            message(targets.length + (targets.length === 1 ? " visit marked" : " visits marked") + ". Saving community counts…");
+            let failed = 0;
+            const write = visitWriteTail.then(async () => {
+                for (const d of targets) {
+                    try {
+                        const result = await MerryBrightAPI.visitDisplay(d.id);
+                        const count = Number(result.count);
+                        if (Number.isFinite(count) && count>=0) d.visitCount = count;
+                    } catch (error) {
+                        failed++;
+                    } finally {
+                        pending.delete(d.id);
+                    }
+                }
+            });
+            visitWriteTail = write.catch(()=>{});
+            await write;
+            redraw();
+            if (failed) {
+                message((savedLocally ? "Personal visits saved on this browser. " : "Personal visits marked for this page only; browser storage unavailable. ") +
+                    "Some community counts were not confirmed. Undo and mark again to retry.");
+            } else {
+                message((targets.length === 1 ? "Visit recorded!" : targets.length + " visits recorded!") +
+                    (savedLocally ? "" : " Personal progress cannot be saved on this browser."));
+            }
+        }
+
+        async function toggleVisited(id, keepPopup=true) {
+            if (!loaded || pending.has(id) || !displays.some(d=>d.id===id)) return;
             if (visited.has(id)) {
                 visited.delete(id);
+                // A user's correction wins for the rest of this adventure.
+                if (adventure) autoSuppressed.add(id);
+                autoCandidate = null;
                 saveVisited();
-                reopen(id);
+                if (keepPopup) reopen(id); else renderDisplays();
                 return;
             }
-            visited.add(id);
-            saveVisited();
-            pending.add(id);
-            reopen(id);
-            try {
-                const result = await MerryBrightAPI.visitDisplay(id);
-                display.visitCount = result.count;
-                setStatus(result.message || "Visit recorded!");
-            } catch (error) {
-                setStatus("Personal visit saved locally; community count not confirmed. Undo and mark visited again to retry.");
-            } finally {
-                pending.delete(id);
-                reopen(id);
-            }
+            await markVisits([id],"manual",keepPopup);
         }
 
         function updateProgress() {
@@ -1328,7 +1563,7 @@ const MerryBrightAPI = (() => {
         document.getElementById("hide-visited")
             .addEventListener("change", renderDisplays);
 
-        window.addEventListener("pagehide", stopLocation);
+        window.addEventListener("pagehide", () => { stopLocation(); stopAutoWatch(); });
 
         window.addEventListener("pageshow", function (event) {
             if (event.persisted) {
