@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -71,25 +70,6 @@
             padding: 42px 0 32px;
         }
 
-        .lights {
-            display: flex;
-            justify-content: center;
-            gap: 17px;
-            margin-bottom: 30px;
-        }
-
-        .lights span {
-            width: 7px;
-            height: 11px;
-            border-radius: 50%;
-            background: var(--gold);
-            box-shadow: 0 0 12px var(--gold);
-        }
-
-        .lights span:nth-child(3n) {
-            background: #b8d9ed;
-            box-shadow: 0 0 12px #b8d9ed;
-        }
 
         h1 {
             font-family: Georgia, serif;
@@ -267,9 +247,6 @@
                 font-size: 13px;
             }
 
-            .lights {
-                gap: 13px;
-            }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -277,56 +254,128 @@
                 transition: none !important;
             }
         }
-/* Animated Christmas lights */
+        /* Classic string of Christmas lights. Decorative, no scripts. */
+        .hero .lights {
+            --wire-drop: clamp(17px, 4.7vw, 34px);
+            --bulb-height: clamp(17px, 4.4vw, 34px);
+            position: relative;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            gap: 0;
+            width: 100%;
+            height: calc(var(--wire-drop) + var(--bulb-height) + 9px);
+            margin: -14px auto 20px;
+            pointer-events: none;
+        }
 
-.hero .lights > span {
-    animation: christmasGlow 12s ease-in-out infinite;
-}
+        /* Two draped cords, meeting at the center. */
+        .hero .lights::before,
+        .hero .lights::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: var(--wire-drop);
+            border-bottom: 3px solid #58734e;
+            border-radius: 0 0 50% 50% / 0 0 100% 100%;
+            opacity: .8;
+        }
 
-.hero .lights > span:nth-child(4n+1) {
-    animation-delay: 0s;
-}
+        .hero .lights::before { left: 0; }
+        .hero .lights::after { right: 0; }
 
-.hero .lights > span:nth-child(4n+2) {
-    animation-delay: -3s;
-}
+        .hero .lights > span {
+            --bulb: #ef6668;
+            --sag: .44;
+            --lean: 0deg;
+            position: relative;
+            z-index: 1;
+            display: block;
+            flex: 0 0 auto;
+            width: clamp(8px, 2.5vw, 20px);
+            height: var(--bulb-height);
+            margin-top: calc(var(--sag) * var(--wire-drop) + 3px);
+            border-radius: 52% 52% 47% 47%;
+            background: var(--bulb);
+            background: radial-gradient(ellipse at 35% 30%,
+                color-mix(in srgb, var(--bulb), white 20%) 0%,
+                var(--bulb) 72%,
+                color-mix(in srgb, var(--bulb), #101e2b 18%) 100%);
+            box-shadow: 0 0 6px var(--bulb),
+                0 0 14px color-mix(in srgb, var(--bulb) 55%, transparent);
+            transform: rotate(var(--lean));
+            transform-origin: 50% 0;
+            animation: merryBulbGlow 5.6s ease-in-out infinite;
+        }
 
-.hero .lights > span:nth-child(4n+3) {
-    animation-delay: -6s;
-}
+        /* A small socket and a painted glass highlight. */
+        .hero .lights > span::before {
+            content: "";
+            position: absolute;
+            left: 22%;
+            top: -5px;
+            width: 56%;
+            height: 6px;
+            border-radius: 2px 2px 0 0;
+            background: #46634b;
+        }
 
-.hero .lights > span:nth-child(4n+4) {
-    animation-delay: -9s;
-}
+        .hero .lights > span::after {
+            content: "";
+            position: absolute;
+            left: 22%;
+            top: 13%;
+            width: 25%;
+            height: 35%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .55);
+        }
 
-@keyframes christmasGlow {
-    0%, 100% {
-        background: #d9bd83;
-        box-shadow: 0 0 12px #d9bd83;
-    }
+        /* Classic red, green, gold, blue and orange bulbs. */
+        .hero .lights > span:nth-child(5n+1) {
+            --bulb: #f16c71;
+            animation-delay: -.4s;
+        }
+        .hero .lights > span:nth-child(5n+2) {
+            --bulb: #70d48e;
+            animation-delay: -1.8s;
+        }
+        .hero .lights > span:nth-child(5n+3) {
+            --bulb: #ffdb76;
+            animation-delay: -3.2s;
+        }
+        .hero .lights > span:nth-child(5n+4) {
+            --bulb: #85b8ff;
+            animation-delay: -4.4s;
+        }
+        .hero .lights > span:nth-child(5n+5) {
+            --bulb: #ffa95e;
+            animation-delay: -2.6s;
+        }
 
-    25% {
-        background: #ef5350;
-        box-shadow: 0 0 16px #ef5350;
-    }
+        /* Follow the cord's two curved swags. */
+        .hero .lights > span:nth-child(10n+1) { --sag: .44; --lean: -8deg; }
+        .hero .lights > span:nth-child(10n+2) { --sag: .71; --lean: -6deg; }
+        .hero .lights > span:nth-child(10n+3) { --sag: .87; --lean: -4deg; }
+        .hero .lights > span:nth-child(10n+4) { --sag: .95; --lean: -2deg; }
+        .hero .lights > span:nth-child(10n+5) { --sag: .995; --lean: 0deg; }
+        .hero .lights > span:nth-child(10n+6) { --sag: .995; --lean: 0deg; }
+        .hero .lights > span:nth-child(10n+7) { --sag: .95; --lean: 2deg; }
+        .hero .lights > span:nth-child(10n+8) { --sag: .87; --lean: 4deg; }
+        .hero .lights > span:nth-child(10n+9) { --sag: .71; --lean: 6deg; }
+        .hero .lights > span:nth-child(10n+10) { --sag: .44; --lean: 8deg; }
 
-    50% {
-        background: #66bb6a;
-        box-shadow: 0 0 12px #66bb6a;
-    }
+        /* An understated glow, rather than flashing or changing colors. */
+        @keyframes merryBulbGlow {
+            0%, 100% { filter: brightness(.93); }
+            50% { filter: brightness(1.12); }
+        }
 
-    75% {
-        background: #81d4fa;
-        box-shadow: 0 0 16px #81d4fa;
-    }
-}
+        @media (prefers-reduced-motion: reduce) {
+            .hero .lights > span { animation: none; }
+        }
 
-@media (prefers-reduced-motion: reduce) {
-    .hero .lights > span {
-        animation: none;
-    }
-}
-        
     </style>
 </head>
 
@@ -344,6 +393,14 @@
         <main>
             <section class="hero">
                 <div class="lights" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
                     <span></span>
                     <span></span>
                     <span></span>
