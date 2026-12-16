@@ -140,20 +140,44 @@
         }
 
         .progress {
-            padding: 20px;
+            width: calc(100% - 28px);
+            padding: 14px 16px;
             max-width: 800px;
-            margin: auto;
+            margin: 14px auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
         }
+
+        .adventure-summary {
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .adventure-summary::-webkit-details-marker { display:none; }
+
+        .adventure-summary:focus-visible {
+            outline: 3px solid var(--gold);
+            outline-offset: 4px;
+        }
+
+        .adventure-title::before {
+            content: "▸";
+            color: var(--gold);
+            margin-right: 7px;
+        }
+
+        .progress[open] .adventure-title::before { content: "▾"; }
 
         .progress-heading {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 10px;
-            gap: 10px;
+            gap: 4px 10px;
+            flex-wrap: wrap;
         }
 
-        .progress-heading h2 {
+        .progress-heading .adventure-title {
             font-family: Georgia, serif;
             font-size: 21px;
             font-weight: normal;
@@ -166,6 +190,7 @@
         }
 
         .progress-track {
+            display: block;
             height: 8px;
             border-radius: 10px;
             background: var(--border);
@@ -173,6 +198,7 @@
         }
 
         #progress-fill {
+            display: block;
             height: 100%;
             width: 0;
             background: #76ae8c;
@@ -180,9 +206,30 @@
         }
 
         .display-list {
-            max-width: 800px;
-            margin: auto;
-            padding: 0 20px 20px;
+            margin: 0;
+            padding: 0;
+        }
+
+        .adventure-list-content { margin-top: 10px; }
+
+        .adventure-list-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px 12px;
+            margin: 10px 0;
+        }
+
+        .adventure-list-toolbar .filter { padding: 5px 0; }
+
+        .adventure-list-count { font-size: 12px; color: var(--frost); }
+
+        #adventure-more { width: 100%; margin: 2px 0 0; }
+
+        @media(max-width:480px) {
+            .progress-heading .adventure-title { font-size: 18px; }
+            .progress { padding: 12px 14px; }
         }
 
         .display-card {
@@ -365,6 +412,7 @@
 .surprise-row select:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
 .surprise-row select:disabled { opacity:.55; }
 .surprise-controls p { margin:5px 0 0; color:var(--frost); }
+.route-panel .route-help { margin:5px 0 0; color:var(--frost); font-size:12px; line-height:1.4; }
 .route-visit-controls { border-block:1px solid var(--border); padding:8px 0; margin:10px 0; }
 .route-visit-controls p { margin:5px 0; }
 #route-visit-message:empty { display:none; }
@@ -393,7 +441,7 @@
         </p>
     </section>
 
-    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 24G.1</div>
+    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 24G.2</div>
     <div class="toolbar">
         <button id="find-me">📍 Find Me</button>
         <button id="nearest">🎄 Nearest Unvisited</button>
@@ -425,12 +473,12 @@
                     </select>
                     <button id="route-surprise" type="button" disabled>🎁 Surprise Me</button>
                 </div>
-                <p>Automatically choose a route for your estimated time. Replaces your current selection.</p>
+                <p class="route-help">Replaces current route.</p>
             </div>
             <button id="route-optimize" disabled>Optimize route</button>
             <button id="route-clear" class="secondary" disabled>Clear route</button>
             <a id="route-start" class="route-nav-link" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1">Start Adventure</a>
-            <p>Route lines and travel times are estimates. Google Maps provides actual driving directions and starts from your device's location.</p>
+            <p class="route-help">Estimates only. Google Maps handles directions.</p>
         </div>
         <div id="route-auto-controls" class="route-visit-controls" hidden>
             <label class="filter"><input type="checkbox" id="route-auto"> Automatically mark nearby route stops visited</label>
@@ -481,20 +529,25 @@
 
     <div class="test-notice" id="data-notice" role="status">Loading displays...</div>
 
-    <section class="progress">
-        <div class="progress-heading">
-            <h2>My Christmas Adventure</h2>
-            <span class="progress-count" id="progress-count">
-                —
+    <details class="progress" id="adventure-list-panel">
+        <summary class="adventure-summary">
+            <span class="progress-heading">
+                <span class="adventure-title">My Christmas Adventure</span>
+                <span class="progress-count" id="progress-count">—</span>
             </span>
+            <span class="progress-track" aria-hidden="true">
+                <span id="progress-fill"></span>
+            </span>
+        </summary>
+        <div class="adventure-list-content">
+            <div class="adventure-list-toolbar">
+                <label class="filter"><input type="checkbox" id="adventure-unvisited"> Unvisited only</label>
+                <span class="adventure-list-count" id="adventure-list-count" role="status"></span>
+            </div>
+            <section class="display-list" id="display-list" aria-label="Christmas displays"></section>
+            <button id="adventure-more" type="button" class="secondary" hidden>Show 10 more</button>
         </div>
-
-        <div class="progress-track">
-            <div id="progress-fill"></div>
-        </div>
-    </section>
-
-    <section class="display-list" id="display-list"></section>
+    </details>
 
     <footer>
         Please let a passenger operate the map.
@@ -540,6 +593,9 @@ const MerryBrightAPI = (() => {
         let loaded = false;
         let loading = false;
         let pending = new Set();
+        const ADVENTURE_PAGE_SIZE = 10;
+        let adventureListLimit = ADVENTURE_PAGE_SIZE;
+        let adventureListUnvisited = false;
 
         function readSet(key) {
             try {
@@ -578,6 +634,7 @@ const MerryBrightAPI = (() => {
         async function loadDisplays() {
             if (loading || pending.size) return;
             loading = true;
+            adventureListLimit = ADVENTURE_PAGE_SIZE;
             surprisePending = null;
             routeConfirmation = null;
             stopAutoWatch();
@@ -1297,40 +1354,29 @@ const MerryBrightAPI = (() => {
             return content;
         }
 
-        function renderDisplays() {
-            if (loaded && !adventure) routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
-            displayLayer.clearLayers();
-            markers.clear();
-
+        function renderAdventureList() {
             const list = document.getElementById("display-list");
+            const panel = document.getElementById("adventure-list-panel");
+            const more = document.getElementById("adventure-more");
+            const count = document.getElementById("adventure-list-count");
+            const filter = document.getElementById("adventure-unvisited");
+            const hideMapVisited = document.getElementById("hide-visited").checked;
+            filter.checked = hideMapVisited || adventureListUnvisited;
+            // The map-wide filter takes precedence, but preserve the user's list-only choice.
+            filter.disabled = !loaded || hideMapVisited;
             list.replaceChildren();
+            more.hidden = true;
+            count.textContent = "";
+            if (!panel.open || !loaded) return;
 
-            const hideVisited =
-                document.getElementById("hide-visited").checked;
+            const eligible = displays.filter(d=>!filter.checked || !visited.has(d.id));
+            const visible = eligible.slice(0,adventureListLimit);
+            count.textContent = "Showing " + visible.length + " of " + eligible.length;
 
-            displays.forEach(function (display) {
+            visible.forEach(display => {
                 const isVisited = visited.has(display.id);
-
-                if (hideVisited && isVisited) {
-                    return;
-                }
-
-                const marker = L.marker(
-                    [display.lat, display.lng],
-                    {
-                        icon: makeIcon(isVisited),
-                        title: display.name
-                    }
-                );
-
-                marker.bindPopup(makePopup(display));
-                marker.addTo(displayLayer);
-                markers.set(display.id, marker);
-
                 const card = document.createElement("div");
-                card.className =
-                    "display-card" +
-                    (isVisited ? " visited" : "");
+                card.className = "display-card" + (isVisited ? " visited" : "");
 
                 const icon = document.createElement("span");
                 icon.className = "display-icon";
@@ -1346,36 +1392,54 @@ const MerryBrightAPI = (() => {
                 const details = document.createElement("div");
                 details.className = "display-details";
                 details.textContent = display.details;
-
                 info.append(name, details);
 
                 const button = document.createElement("button");
                 button.className = "secondary";
                 button.textContent = "View on Map";
-
-                button.addEventListener("click", function () {
-                    map.setView(
-                        [display.lat, display.lng],
-                        16
-                    );
-
+                button.addEventListener("click", () => {
+                    const marker = markers.get(display.id);
+                    if (!marker) return;
+                    map.setView([display.lat,display.lng],16);
                     marker.openPopup();
-
-                    document.getElementById("map")
-                        .scrollIntoView({ block: "center" });
+                    document.getElementById("map").scrollIntoView({block:"center"});
                 });
 
-                card.append(icon, info, button, routeButton(display));
+                card.append(icon,info,button,routeButton(display));
                 list.appendChild(card);
             });
 
-            if (!list.children.length) {
+            if (!visible.length) {
                 const empty = document.createElement("p");
-                empty.textContent =
-                    !loaded ? "" : displays.length ? "No displays match your current filter." : "No displays yet.";
+                empty.textContent = displays.length
+                    ? "No unvisited displays match your filter."
+                    : "No displays yet.";
                 list.appendChild(empty);
             }
+            const remaining = eligible.length-visible.length;
+            if (remaining>0) {
+                more.hidden = false;
+                more.textContent = "Show " + Math.min(ADVENTURE_PAGE_SIZE,remaining) + " more";
+            }
+        }
 
+        function renderDisplays() {
+            if (loaded && !adventure) routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
+            displayLayer.clearLayers();
+            markers.clear();
+            const hideVisited = document.getElementById("hide-visited").checked;
+            displays.forEach(display => {
+                const isVisited = visited.has(display.id);
+                if (hideVisited && isVisited) return;
+                const marker = L.marker([display.lat,display.lng], {
+                    icon:makeIcon(isVisited),
+                    title:display.name
+                });
+                marker.bindPopup(makePopup(display));
+                marker.addTo(displayLayer);
+                markers.set(display.id,marker);
+            });
+            renderAdventureList();
             renderRoute();
             updateProgress();
             syncAutoWatch();
@@ -1654,6 +1718,7 @@ const MerryBrightAPI = (() => {
             .addEventListener("click", function () {
                 document.getElementById("hide-visited")
                     .checked = false;
+                adventureListLimit = ADVENTURE_PAGE_SIZE;
 
                 renderDisplays();
 
@@ -1674,7 +1739,27 @@ const MerryBrightAPI = (() => {
             });
 
         document.getElementById("hide-visited")
-            .addEventListener("change", renderDisplays);
+            .addEventListener("change", () => {
+                adventureListLimit = ADVENTURE_PAGE_SIZE;
+                renderDisplays();
+            });
+
+        document.getElementById("adventure-list-panel").addEventListener("toggle", () => {
+            if (!document.getElementById("adventure-list-panel").open) adventureListLimit = ADVENTURE_PAGE_SIZE;
+            renderAdventureList();
+        });
+        document.getElementById("adventure-unvisited").addEventListener("change", () => {
+            if (!document.getElementById("hide-visited").checked) {
+                adventureListUnvisited = document.getElementById("adventure-unvisited").checked;
+            }
+            adventureListLimit = ADVENTURE_PAGE_SIZE;
+            renderAdventureList();
+        });
+        document.getElementById("adventure-more").addEventListener("click", () => {
+            if (!loaded || !document.getElementById("adventure-list-panel").open) return;
+            adventureListLimit += ADVENTURE_PAGE_SIZE;
+            renderAdventureList();
+        });
 
         window.addEventListener("pagehide", () => { stopLocation(); stopAutoWatch(); });
 
