@@ -270,28 +270,15 @@
             font-size: 12px;
         }
 
-        .tree-marker {
-            width: 38px;
-            height: 38px;
-            border-radius: 50% 50% 50% 8px;
-            background: #254b3e;
-            border: 2px solid #f5ecd9;
-            transform: rotate(-45deg);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 2px 6px #0005;
-        }
-
-        .tree-marker span {
-            transform: rotate(45deg);
-            font-size: 21px;
-        }
-
-        .tree-marker.visited {
-            background: #707b80;
-        }
-
+        .mb-marker {filter:drop-shadow(0 2px 3px #0006)}
+        .display-icon svg, #pin-key svg {width:32px;height:38px;display:block;flex:none}
+        .pin-help {margin:0 18px 10px;color:var(--frost);font-size:14px}
+        .pin-help summary {color:var(--gold);cursor:pointer;padding:8px 0}
+        #pin-key {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px}
+        #pin-key span {display:flex;align-items:center;gap:7px}
+        .popup-title,.display-name {overflow-wrap:anywhere}
+        .display-info {min-width:0}
+        .popup-details:empty,.display-details:empty {display:none}
         .leaflet-popup-content-wrapper,
         .leaflet-popup-tip {
             background: var(--midnight);
@@ -445,7 +432,7 @@
         </p>
     </section>
 
-    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 24H</div>
+    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 25C</div>
     <div class="toolbar">
         <button id="find-me">📍 Find Me</button>
         <button id="nearest">🎄 Nearest Unvisited</button>
@@ -461,6 +448,7 @@
         </label>
     </div>
 
+    <details class="pin-help"><summary>Map pin guide</summary><div id="pin-key"></div></details>
     <details class="route-panel" id="route-panel">
         <summary><span class="route-title">Build My Route</span><span id="route-summary" role="status"></span></summary>
         <div id="route-recovery" class="route-confirmation" hidden>
@@ -592,6 +580,7 @@ const MerryBrightAPI = (() => {
  return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
 })();
 </script>
+    <script src="pins.js?v=25c"></script>
     <script src="routes.js?v=24f"></script>
     <script>
         const CENTER = [39.9403, -82.0132];
@@ -633,13 +622,13 @@ const MerryBrightAPI = (() => {
             return (hour % 12 || 12) + ":" + match[2] + (hour < 12 ? " AM" : " PM");
         }
 
-        function describe(row) {
-            const parts = Array.isArray(row.features) ? row.features.slice() : String(row.features || "").split("|").map(x => x.trim()).filter(Boolean);
+        function describe(row, parts) {
+
             const start = formatTime(row.startTime);
             const end = formatTime(row.endTime);
             if (start || end) parts.push(start && end ? start + " – " + end : start ? "On at " + start : "Off at " + end);
             if (row.radioFrequency) parts.push(String(row.radioFrequency));
-            return parts.join(" • ") || "Christmas light display";
+            return parts.join(" • ");
         }
 
         async function loadDisplays() {
@@ -677,9 +666,11 @@ const MerryBrightAPI = (() => {
                 cheered = readSet(CHEER_KEY);
                 const result = await MerryBrightAPI.getDisplays();
                 if (!Array.isArray(result.displays)) throw new Error("Invalid display response.");
-                displays = result.displays.filter(row => row.id && row.lat != null && row.lng != null && row.lat !== "" && row.lng !== "" && Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.lng)) && Math.abs(Number(row.lat)) <= 90 && Math.abs(Number(row.lng)) <= 180).map(row => ({
-                    id: String(row.id), name: String(row.address || "").trim() || "Christmas Display", lat: Number(row.lat), lng: Number(row.lng), details: describe(row), cheerCount: Math.max(0, Number(row.cheerCount) || 0), visitCount: Math.max(0, Number(row.visitCount) || 0)
-                }));
+                displays = result.displays.filter(row => row.id && row.lat != null && row.lng != null && row.lat !== "" && row.lng !== "" && Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.lng)) && Math.abs(Number(row.lat)) <= 90 && Math.abs(Number(row.lng)) <= 180).map(row => {
+                    const {name,kind,extra} = MerryBrightPins.identify(row);
+                    return {id: String(row.id), name, kind, lat: Number(row.lat), lng: Number(row.lng), details: describe(row,extra), cheerCount: Math.max(0, Number(row.cheerCount) || 0), visitCount: Math.max(0, Number(row.visitCount) || 0)
+                    };
+                });
                 // Never continue a stale route to a display that was removed or hidden.
                 if (adventure && routeCandidates().length !== routeIds.length) {
                     resetRoute();
@@ -1193,7 +1184,7 @@ const MerryBrightAPI = (() => {
             routeEl("route-optimize").disabled = Boolean(adventure) || !routeOrigin || !stops.length;
             stops.forEach((d,i) => {
                 const li = document.createElement("li");
-                li.append(document.createTextNode(d.name + " — " + d.details));
+                li.append(document.createTextNode(d.name + (d.details ? " • " + d.details : "")));
                 if (!adventure) li.append(routeButton(d));
                 else {
                     if (i < adventure.cursor) li.classList.add("route-past");
@@ -1462,18 +1453,12 @@ const MerryBrightAPI = (() => {
             }
         }
 
-        function makeIcon(isVisited) {
+        document.getElementById("pin-key").innerHTML = MerryBrightPins.legend();
+        function makeIcon(kind,isVisited) {
             return L.divIcon({
-                className: "",
-                html:
-                    '<div class="tree-marker ' +
-                    (isVisited ? "visited" : "") +
-                    '"><span>' +
-                    (isVisited ? "✓" : "🎄") +
-                    "</span></div>",
-                iconSize: [38, 38],
-                iconAnchor: [19, 38],
-                popupAnchor: [0, -38]
+                className: "mb-marker",
+                html: MerryBrightPins.icon(kind,isVisited),
+                iconSize:[44,52], iconAnchor:[22,50], popupAnchor:[0,-48]
             });
         }
 
@@ -1558,7 +1543,7 @@ const MerryBrightAPI = (() => {
 
                 const icon = document.createElement("span");
                 icon.className = "display-icon";
-                icon.textContent = isVisited ? "✓" : "🎄";
+                icon.innerHTML = MerryBrightPins.icon(display.kind,isVisited);
 
                 const info = document.createElement("div");
                 info.className = "display-info";
@@ -1610,7 +1595,7 @@ const MerryBrightAPI = (() => {
                 const isVisited = visited.has(display.id);
                 if (hideVisited && isVisited) return;
                 const marker = L.marker([display.lat,display.lng], {
-                    icon:makeIcon(isVisited),
+                    icon:makeIcon(display.kind,isVisited),
                     title:display.name
                 });
                 marker.bindPopup(makePopup(display));

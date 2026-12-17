@@ -306,6 +306,7 @@
 
 </footer>
 
+<script src="pins.js?v=25c"></script>
 <script>
 const MerryBrightAPI = (() => {
  const url = "https://script.google.com/macros/s/AKfycbyDElk3iWn-inWJmALGAc1olZgtTs9jZNYcqTMFBfHbEtZdmBwlFP8WEYMiu-Bw6bCtZA/exec";
@@ -351,11 +352,7 @@ const MerryBrightAPI = (() => {
     }
 
     function displayLabel(display) {
-    const name = String(display.address || "").trim() || "Christmas Display";
-    if (name !== "Christmas Display") return name;
-    const lat = Number(display.lat), lng = Number(display.lng);
-    if (display.lat == null || display.lng == null || display.lat === "" || display.lng === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) return name;
-    return name + " (" + lat.toFixed(6) + ", " + lng.toFixed(6) + ")";
+    return MerryBrightPins.identify(display).name;
 }
 
 async function initialize() {
