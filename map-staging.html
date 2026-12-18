@@ -446,6 +446,17 @@
 .route-panel p, .route-panel li { font-size: 14px; line-height: 1.5; }
 .route-panel ol { padding-left: 24px; }
 .route-panel li button { margin: 4px 8px; padding: 7px 10px; }
+.route-stop-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; padding:8px 0; }
+.route-stop-info { min-width:0; overflow-wrap:anywhere; }
+.route-stop-detail { color:var(--frost); font-size:12px; font-weight:normal; }
+.route-stop-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.route-stop-actions button { min-height:44px; }
+.route-panel .route-stop-actions button { margin:0; }
+.route-panel .quick-cheer { margin:0; min-width:65px; min-height:52px; display:flex; flex-direction:column; align-items:center; gap:3px; }
+.route-panel .quick-cheer:not(.given) { background:transparent; border-color:#516573; }
+.route-panel .quick-cheer.given { opacity:1; }
+.route-panel #route-cheer-result:empty { display:none; }
+@media(max-width:480px) { .route-panel .route-stop-row { gap:6px; } }
 .route-panel button { margin: 4px 4px 4px 0; }
 .route-panel [role=status] { color: var(--gold); }
 .route-add { margin-top: 6px; }
@@ -493,7 +504,7 @@
         </p>
     </section>
 
-    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 26A</div>
+    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 26B</div>
     <div class="toolbar">
         <button id="find-me">📍 Find Me</button>
         <button id="nearest">🎄 Nearest Unvisited</button>
@@ -519,6 +530,13 @@
             <button id="route-discard-saved" class="secondary" type="button">Start Fresh</button>
         </div>
         <p id="route-storage-note" class="route-help" role="status" hidden></p>
+        <div id="route-completion" class="route-confirmation" hidden>
+            <h3 id="route-completion-title">🎄 Adventure complete!</h3>
+            <p id="route-completion-count"></p>
+            <button id="route-cheer-all" type="button">❤️ Cheer for all visited displays</button>
+            <button id="route-completion-close" class="secondary" type="button">Finish without cheering</button>
+            <p id="route-cheer-result" role="status"></p>
+        </div>
         <div id="route-planner-controls">
             <p>Select displays from the map or list. Up to 20 stops.</p>
             <label class="filter"><input type="checkbox" id="route-skip" checked> Skip previously visited displays</label>
@@ -638,7 +656,7 @@ const MerryBrightAPI = (() => {
      return result;
    } finally {clearTimeout(timer);}
  }
- return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
+ return {getStatus:()=>request("status"),getDisplays:()=>request("displays"),cheerDisplay:id=>request("cheer",{displayId:id}),cheerAdventure:displayIds=>request("adventurecheers",{displayIds}),visitDisplay:id=>request("visit",{displayId:id}),removeDisplay:data=>request("remove",data),reportDisplay:data=>request("report",data)};
 })();
 </script>
     <script src="pins.js?v=25d"></script>
@@ -794,6 +812,7 @@ const MerryBrightAPI = (() => {
         let originMode = "idle", originRequest = 0, lastLocationFix = 0;
         let adventure = null;
         let routeConfirmation = null;
+        let routeCompletion = null;
         let surprisePending = null;
         const routeEl = id => document.getElementById(id);
         const routeEngineReady = () => typeof MerryBrightRoutes !== "undefined" &&
@@ -809,6 +828,7 @@ const MerryBrightAPI = (() => {
             originMode = "idle";
             originRequest++;
             adventure = null;
+            routeCompletion = null;
             routeConfirmation = null;
             surprisePending = null;
         }
@@ -1150,6 +1170,7 @@ const MerryBrightAPI = (() => {
                     renderRoute();
                     return;
                 }
+                routeCompletion = null;
                 routeIds = selected.map(d=>d.id);
                 feedback.textContent = "Surprise route ready! Review your stops, try again, or start your adventure.";
                 renderDisplays();
@@ -1161,6 +1182,7 @@ const MerryBrightAPI = (() => {
         function routeToggle(id) {
             if (!loaded || adventure || recoveryOffer || !routeEngineReady() || !displays.some(d => d.id === id)) return;
             surprisePending = null;
+            routeCompletion = null;
             routeEl("route-feedback").textContent = "";
             if (routeIds.includes(id)) routeIds = routeIds.filter(x => x !== id);
             else {
@@ -1210,6 +1232,7 @@ const MerryBrightAPI = (() => {
             planner.hidden = Boolean(adventure) || Boolean(recoveryOffer);
             routeEl("route-recovery").hidden = !available || !recoveryOffer;
             active.hidden = !adventure || !available;
+            renderRouteCompletion(available);
             routeEl("route-auto-controls").hidden = !available || !routeIds.length;
             routeEl("route-auto").disabled = !available || !routeIds.length;
             routeEl("route-auto").checked = autoEnabled;
@@ -1250,18 +1273,41 @@ const MerryBrightAPI = (() => {
             routeEl("route-optimize").disabled = Boolean(adventure) || !routeOrigin || !stops.length;
             stops.forEach((d,i) => {
                 const li = document.createElement("li");
-                li.append(document.createTextNode(d.name + (d.details ? " • " + d.details : "")));
-                if (!adventure) li.append(routeButton(d));
-                else {
+                if (!adventure) {
+                    li.append(document.createTextNode(d.name + (d.details ? " • " + d.details : "")));
+                    li.append(routeButton(d));
+                } else {
                     if (i < adventure.cursor) li.classList.add("route-past");
                     else if (i < adventure.cursor + adventure.count) li.classList.add("route-current");
-                    if (visited.has(d.id)) li.append(document.createTextNode(" • Visited"));
+                    const row = document.createElement("div");
+                    row.className = "route-stop-row";
+                    const info = document.createElement("div");
+                    info.className = "route-stop-info";
+                    const title = document.createElement("div");
+                    title.textContent = d.name;
+                    const detail = document.createElement("div");
+                    detail.className = "route-stop-detail";
+                    detail.textContent = [d.details,visited.has(d.id) ? "✓ Visited" :
+                        i < adventure.cursor ? "Not marked visited" :
+                        i===adventure.cursor ? "Next planned stop" : "Upcoming"].filter(Boolean).join(" • ");
+                    const actions = document.createElement("div");
+                    actions.className = "route-stop-actions";
                     const visit = document.createElement("button");
                     visit.className = "secondary";
                     visit.textContent = visited.has(d.id) ? "Undo visited" : "Mark visited";
                     visit.disabled = pending.has(d.id);
                     visit.addEventListener("click", () => toggleVisited(d.id,false));
-                    li.append(visit);
+                    actions.append(visit);
+                    info.append(title,detail,actions);
+                    row.append(info,makeQuickCheer(d));
+                    li.append(row);
+                    if (cheerErrors.has(d.id)) {
+                        const message = document.createElement("div");
+                        message.className = "cheer-card-message";
+                        message.setAttribute("role","status");
+                        message.textContent = cheerErrors.get(d.id);
+                        li.append(message);
+                    }
                 }
                 list.appendChild(li);
             });
@@ -1446,6 +1492,7 @@ const MerryBrightAPI = (() => {
         navClick("route-start", () => {
             const stops = routeCandidates();
             if (!adventure && stops.length) {
+                routeCompletion = null;
                 adventure = {cursor:0,count:Math.min(stops.length,MerryBrightRoutes.MAX_NAV_STOPS),singleStopMode:false};
                 autoCandidate = null;
                 autoSuppressed.clear();
@@ -1485,13 +1532,89 @@ const MerryBrightAPI = (() => {
             if (kind) routeEl(kind==="continue" ? "route-continue" : "route-finish").focus();
         });
         function endAdventure(finished) {
+            const ids = adventure ? routeCandidates().filter(d=>visited.has(d.id)).map(d=>d.id) : [];
             resetRoute();
             deleteSavedAdventure();
-            routeEl("route-feedback").textContent = finished
+            if (ids.length) routeCompletion = {ids,finished,busy:false,message:"",attempted:false};
+            routeEl("route-feedback").textContent = ids.length ? "" : finished
                 ? "Adventure complete! Merry Christmas!"
                 : "Adventure ended. Your marked visits are still saved.";
             renderDisplays();
         }
+        function completionTargets(completion) {
+            return completion.ids.filter(id=>visited.has(id) && !cheered.has(id) && displays.some(d=>d.id===id));
+        }
+
+        function renderRouteCompletion(available) {
+            const panel = routeEl("route-completion");
+            panel.hidden = !available || !routeCompletion;
+            if (panel.hidden) return;
+            const c = routeCompletion;
+            const remaining = completionTargets(c);
+            const marked = c.ids.filter(id=>visited.has(id));
+            const given = marked.filter(id=>cheered.has(id)).length;
+            routeEl("route-completion-title").textContent = c.finished ? "🎄 Adventure complete!" : "🎄 Adventure ended";
+            routeEl("route-completion-count").textContent = marked.length + " visited • " + given + " cheered • " + remaining.length + " left to cheer";
+            const button = routeEl("route-cheer-all");
+            button.hidden = !remaining.length;
+            const waiting = remaining.some(id=>pending.has(id));
+            button.disabled = c.busy || waiting || !remaining.length;
+            button.textContent = c.busy ? "Sending Christmas cheer…" : waiting ? "Saving display actions…" : "❤️ Cheer for all " + remaining.length + " remaining";
+            const close = routeEl("route-completion-close");
+            close.disabled = c.busy;
+            close.textContent = !remaining.length || c.attempted ? "Done" : "Finish without cheering";
+            routeEl("route-cheer-result").textContent = c.message;
+        }
+
+        async function cheerCompletedAdventure() {
+            const c = routeCompletion;
+            if (!loaded || !c || c.busy) return;
+            const ids = completionTargets(c);
+            if (!ids.length || ids.some(id=>pending.has(id))) return;
+            c.busy = true;
+            c.attempted = true;
+            c.message = "";
+            ids.forEach(id=>{ pending.add(id); cheerInFlight.add(id); cheerErrors.delete(id); });
+            renderDisplays();
+            try {
+                const response = await MerryBrightAPI.cheerAdventure(ids);
+                if (!Array.isArray(response.results) || !Array.isArray(response.skipped)) throw new Error("Unable to confirm cheers.");
+                const returned = new Set();
+                for (const result of response.results) {
+                    if (!result || !ids.includes(result.id) || returned.has(result.id) ||
+                        !Number.isInteger(result.count) || result.count<0) throw new Error("Unable to confirm cheers.");
+                    returned.add(result.id);
+                }
+                for (const id of response.skipped) {
+                    if (!ids.includes(id) || returned.has(id)) throw new Error("Unable to confirm cheers.");
+                    returned.add(id);
+                }
+                if (returned.size!==ids.length) throw new Error("Unable to confirm cheers.");
+                for (const result of response.results) {
+                    const d = displays.find(d=>d.id===result.id);
+                    if (d) d.cheerCount = result.count;
+                    cheered.add(result.id);
+                }
+                saveCheers();
+                c.message = response.results.length ? "Thank you for spreading Christmas cheer!" : "";
+                if (response.skipped.length) c.message += (c.message ? " " : "") + response.skipped.length +
+                    " display(s) could not be confirmed. You can still cheer individually from the map or list.";
+            } catch (error) {
+                c.message = "Our elves couldn't confirm your cheers. Please try again.";
+            } finally {
+                ids.forEach(id=>{ pending.delete(id); cheerInFlight.delete(id); });
+                c.busy = false;
+                renderDisplays();
+            }
+        }
+        routeEl("route-cheer-all").addEventListener("click",cheerCompletedAdventure);
+        routeEl("route-completion-close").addEventListener("click",()=>{
+            if (routeCompletion && !routeCompletion.busy) {
+                routeCompletion = null;
+                renderRoute();
+            }
+        });
+
         routeEl("route-finish").addEventListener("click", () => {
             if (!loaded || !adventure || adventure.cursor+adventure.count!==routeIds.length) return;
             if (unmarkedGroup().length) openRouteConfirmation("finish");
@@ -1583,6 +1706,26 @@ const MerryBrightAPI = (() => {
             return content;
         }
 
+        function makeQuickCheer(display) {
+            const quickCheer = document.createElement("button");
+            const given = cheered.has(display.id);
+            const sending = cheerInFlight.has(display.id);
+            quickCheer.className = "quick-cheer" + (given ? " given" : "");
+            quickCheer.disabled = !loaded || given || pending.has(display.id);
+            quickCheer.setAttribute("aria-label", (given ? "Cheer already given" : "Give Christmas cheer") +
+                " for " + display.name + ". " + display.cheerCount + " cheers.");
+            quickCheer.setAttribute("aria-busy", String(sending));
+
+            const tally = document.createElement("span");
+            tally.className = "cheer-tally";
+            tally.textContent = (given ? "❤️ " : "♡ ") + display.cheerCount;
+            const label = document.createElement("span");
+            label.textContent = sending ? "Sending…" : given ? "Cheered" : "Cheer";
+            quickCheer.append(tally,label);
+            quickCheer.addEventListener("click", () => giveCheer(display.id,false));
+            return quickCheer;
+        }
+
         function renderAdventureList() {
             const list = document.getElementById("display-list");
             const panel = document.getElementById("adventure-list-panel");
@@ -1638,22 +1781,7 @@ const MerryBrightAPI = (() => {
                 actions.className = "display-actions";
                 actions.append(button,routeButton(display));
 
-                const quickCheer = document.createElement("button");
-                const given = cheered.has(display.id);
-                const sending = cheerInFlight.has(display.id);
-                quickCheer.className = "quick-cheer" + (given ? " given" : "");
-                quickCheer.disabled = !loaded || given || pending.has(display.id);
-                quickCheer.setAttribute("aria-label", (given ? "Cheer already given" : "Give Christmas cheer") +
-                    " for " + display.name + ". " + display.cheerCount + " cheers.");
-                quickCheer.setAttribute("aria-busy", String(sending));
-
-                const tally = document.createElement("span");
-                tally.className = "cheer-tally";
-                tally.textContent = (given ? "❤️ " : "♡ ") + display.cheerCount;
-                const label = document.createElement("span");
-                label.textContent = sending ? "Sending…" : given ? "Cheered" : "Cheer";
-                quickCheer.append(tally,label);
-                quickCheer.addEventListener("click", () => giveCheer(display.id,false));
+                const quickCheer = makeQuickCheer(display);
                 card.append(icon,info,quickCheer,actions);
 
                 if (cheerErrors.has(display.id)) {
