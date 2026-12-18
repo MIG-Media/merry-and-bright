@@ -331,6 +331,22 @@
             }
         }
 
+        .mb-cluster {
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            background:#254b3e;
+            border:3px solid #d9bd83;
+            border-radius:50%;
+            color:#f5ecd9;
+            box-shadow:0 2px 8px #0006;
+            font:bold 17px Arial,sans-serif;
+            cursor:pointer;
+        }
+        .mb-cluster:focus-visible {outline:3px solid white;outline-offset:3px}
+        .cluster-choices {max-height:240px;overflow-y:auto}
+        .cluster-choices button {display:block;width:100%;margin-top:8px;text-align:left;overflow-wrap:anywhere}
+        .cluster-choices small {display:block;font-weight:normal;margin-top:3px;color:var(--frost)}
         .mb-marker {filter:drop-shadow(0 2px 3px #0006)}
         .display-icon svg, #pin-key svg {width:32px;height:38px;display:block;flex:none}
         .pin-help {margin:0 18px 10px;color:var(--frost);font-size:14px}
@@ -519,7 +535,7 @@
         </label>
     </div>
 
-    <details class="pin-help"><summary>Map pin guide</summary><div id="pin-key"></div></details>
+    <details class="pin-help"><summary>Map pin guide</summary><p id="cluster-help">Numbered circles group nearby displays. Tap to zoom in, or choose a display if pins still overlap.</p><div id="pin-key"></div></details>
     <details class="route-panel" id="route-panel">
         <summary><span class="route-title">Build My Route</span><span id="route-summary" role="status"></span></summary>
         <div id="route-recovery" class="route-confirmation" hidden>
@@ -1749,8 +1765,8 @@
                 button.addEventListener("click", () => {
                     const marker = markers.get(display.id);
                     if (!marker) return;
-                    map.setView([display.lat,display.lng],16);
-                    marker.openPopup();
+                    map.setView([display.lat,display.lng],Math.max(16,map.getZoom()),{animate:false});
+                    openDisplayPopup(display.id);
                     document.getElementById("map").scrollIntoView({block:"center"});
                 });
 
@@ -1785,6 +1801,110 @@
             }
         }
 
+        // Clusters are only a presentation layer. Individual display IDs,
+        // route selections, counters and filtering remain unchanged.
+        // Set to false and commit map.html to disable visual pin clustering.
+        const CLUSTERING_ENABLED = true;
+        const CLUSTER_RADIUS = 52;
+        const CLUSTER_MAX_ZOOM = 19;
+
+        function clusterGroups(rows, zoom) {
+            const groups = [];
+            // Stable membership at a given zoom, independent of map panning.
+            const ordered = rows.slice().sort((a,b) => a.id.localeCompare(b.id));
+            for (const display of ordered) {
+                const pixel = map.project([display.lat,display.lng],zoom);
+                let nearest = null;
+                let distance = CLUSTER_RADIUS;
+                for (const group of groups) {
+                    const gap = Math.hypot(pixel.x-group.seed.x,pixel.y-group.seed.y);
+                    if (gap < distance) { nearest=group; distance=gap; }
+                }
+                if (nearest) nearest.rows.push(display);
+                else groups.push({seed:pixel,rows:[display]});
+            }
+            return groups.map(group=>group.rows);
+        }
+
+        function clusterChoices(rows) {
+            const content = document.createElement("div");
+            const title = document.createElement("div");
+            title.className = "popup-title";
+            title.textContent = rows.length + " nearby displays";
+            const note = document.createElement("div");
+            note.className = "popup-details";
+            note.textContent = "Choose a display to open its details.";
+            const list = document.createElement("div");
+            list.className = "cluster-choices";
+            rows.forEach(display => {
+                const button = document.createElement("button");
+                button.textContent = (visited.has(display.id) ? "✓ " : "") + display.name;
+                const details = document.createElement("small");
+                details.textContent = display.details;
+                button.appendChild(details);
+                button.addEventListener("click",()=>openDisplayPopup(display.id));
+                list.appendChild(button);
+            });
+            content.append(title,note,list);
+            return content;
+        }
+
+        function renderMapPins(revealId=null) {
+            displayLayer.clearLayers();
+            if (!CLUSTERING_ENABLED) {
+                markers.forEach(marker=>marker.setZIndexOffset(0).addTo(displayLayer));
+                return;
+            }
+            const rows = displays.filter(d => markers.has(d.id) && d.id !== revealId);
+            const zoom = map.getZoom();
+            clusterGroups(rows,zoom).forEach(group => {
+                if (group.length === 1) {
+                    markers.get(group[0].id).setZIndexOffset(0).addTo(displayLayer);
+                    return;
+                }
+                const center = [
+                    group.reduce((n,d)=>n+d.lat,0)/group.length,
+                    group.reduce((n,d)=>n+d.lng,0)/group.length
+                ];
+                const size = group.length >= 100 ? 54 : group.length >= 10 ? 48 : 44;
+                const cluster = L.marker(center,{
+                    icon:L.divIcon({
+                        className:"mb-cluster",
+                        html:String(group.length),
+                        iconSize:[size,size],
+                        iconAnchor:[size/2,size/2],
+                        popupAnchor:[0,-size/2]
+                    }),
+                    title:group.length+" nearby Christmas displays",
+                    alt:group.length+" nearby Christmas displays"
+                }).addTo(displayLayer);
+                if (zoom >= CLUSTER_MAX_ZOOM) {
+                    cluster.bindPopup(clusterChoices(group));
+                } else {
+                    cluster.on("click",()=>{
+                        const before = map.getZoom();
+                        map.fitBounds(L.latLngBounds(group.map(d=>[d.lat,d.lng])),{
+                            padding:[50,50],maxZoom:CLUSTER_MAX_ZOOM,animate:false
+                        });
+                        if (map.getZoom() <= before) {
+                            map.setView(center,Math.min(CLUSTER_MAX_ZOOM,before+1),{animate:false});
+                        }
+                    });
+                }
+            });
+            // An explicitly selected display must always remain reachable,
+            // including two displays sharing the same exact coordinates.
+            const selected = markers.get(revealId);
+            if (selected) selected.addTo(displayLayer).setZIndexOffset(1000);
+        }
+
+        function openDisplayPopup(id) {
+            const marker = markers.get(id);
+            if (!marker) return;
+            if (CLUSTERING_ENABLED) renderMapPins(id);
+            marker.openPopup();
+        }
+
         function renderDisplays() {
             if (loaded && !adventure) routeIds = routeCandidates().filter(d => !routeEl("route-skip").checked || !visited.has(d.id)).map(d => d.id);
             displayLayer.clearLayers();
@@ -1798,9 +1918,9 @@
                     title:display.name
                 });
                 marker.bindPopup(makePopup(display));
-                marker.addTo(displayLayer);
                 markers.set(display.id,marker);
             });
+            renderMapPins();
             renderAdventureList();
             renderRoute();
             updateProgress();
@@ -1810,8 +1930,7 @@
 
         function reopen(id) {
             renderDisplays();
-            const marker = markers.get(id);
-            if (marker) marker.openPopup();
+            openDisplayPopup(id);
         }
 
         async function giveCheer(id, keepPopup=true) {
@@ -2064,14 +2183,10 @@
             if (nearest) {
                 map.setView(
                     [nearest.lat, nearest.lng],
-                    15
+                    Math.max(15,map.getZoom()),
+                    {animate:false}
                 );
-
-                const marker = markers.get(nearest.id);
-
-                if (marker) {
-                    marker.openPopup();
-                }
+                openDisplayPopup(nearest.id);
 
                 setStatus(
                     "Nearest unvisited display: " +
@@ -2155,6 +2270,8 @@
             }
         });
 
+        document.getElementById("cluster-help").hidden = !CLUSTERING_ENABLED;
+        if (CLUSTERING_ENABLED) map.on("zoomend",()=>renderMapPins());
         document.getElementById("refresh").addEventListener("click", loadDisplays);
         loadDisplays();
     </script>
