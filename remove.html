@@ -306,7 +306,8 @@
 
 </footer>
 
-<script src="api.js"></script>
+<script src="pins.js?v=25f"></script>
+<script src="api.js?v=25"></script>
 <script>
     const form = document.getElementById("removalForm");
     const confirmed = document.getElementById("confirmed");
@@ -329,11 +330,7 @@
     }
 
     function displayLabel(display) {
-    const name = String(display.address || "").trim() || "Christmas Display";
-    if (name !== "Christmas Display") return name;
-    const lat = Number(display.lat), lng = Number(display.lng);
-    if (display.lat == null || display.lng == null || display.lat === "" || display.lng === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) return name;
-    return name + " (" + lat.toFixed(6) + ", " + lng.toFixed(6) + ")";
+    return MerryBrightPins.identify(display).name;
 }
 
 async function initialize() {

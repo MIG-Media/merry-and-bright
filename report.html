@@ -23,7 +23,7 @@
 <label for="reason">Why are you reporting this display?</label>
 <select id="reason" required>
 <option value="">Select a reason</option>
-<option>No Christmas display at this address</option>
+<option value="No Christmas display at this address">No Christmas display here</option>
 <option>Incorrect map location</option>
 <option>Display is no longer operating</option>
 <option>Incorrect display information</option>
@@ -42,7 +42,8 @@
 <a href="map.html">Return to the map</a>
 </main>
 <footer>A free community project by <a href="https://www.facebook.com/profile.php?id=61593930583553" target="_blank" rel="noopener noreferrer">MiG Media</a></footer>
-<script src="api.js"></script>
+<script src="pins.js?v=25f"></script>
+<script src="api.js?v=25"></script>
 <script>
 'use strict';
 const displayId = new URLSearchParams(location.search).get('id') || '';
@@ -59,11 +60,7 @@ function showMessage(text,kind){message.textContent=text;message.className='noti
 reason.addEventListener('change',updateButton);
 details.addEventListener('input',()=>{document.getElementById('count').textContent=details.value.length+' / 250 characters';});
 function displayLabel(display) {
-    const name = String(display.address || "").trim() || "Christmas Display";
-    if (name !== "Christmas Display") return name;
-    const lat = Number(display.lat), lng = Number(display.lng);
-    if (display.lat == null || display.lng == null || display.lat === "" || display.lng === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) return name;
-    return name + " (" + lat.toFixed(6) + ", " + lng.toFixed(6) + ")";
+    return MerryBrightPins.identify(display).name;
 }
 
 async function initialize(){
