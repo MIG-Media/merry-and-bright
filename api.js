@@ -1,7 +1,7 @@
-
 /*************************************************
  * MERRY & BRIGHT
  * Website API Connection - MiG Media
+ * Build 26B: adventure cheers
  *************************************************/
 
 const MerryBrightAPI = (() => {
@@ -92,22 +92,14 @@ const MerryBrightAPI = (() => {
 
     return {
         getDeviceId: getDeviceId,
-
-        // Public information
         getStatus: () => request("status"),
         getDisplays: () => request("displays"),
         getStats: () => request("stats"),
-
-        // Community actions
         submitDisplay: (data) => request("submit", data),
         removeDisplay: (data) => request("remove", data),
-        cheerDisplay: (displayId) =>
-            request("cheer", { displayId }),
-        visitDisplay: (displayId) =>
-  request("visit", { displayId }),
-
-reportDisplay: (data) =>
-  request("report", data)
+        cheerDisplay: (displayId) => request("cheer", { displayId }),
+        visitDisplay: (displayId) => request("visit", { displayId }),
+        reportDisplay: (data) => request("report", data),
+        cheerAdventure: (displayIds) => request("adventurecheers", { displayIds })
     };
-
 })();
