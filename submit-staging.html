@@ -212,6 +212,13 @@
             color: var(--green);
         }
 
+        .cocoa {
+            background: #302918;
+            color: #ffedc5;
+            border: 1px solid var(--gold);
+        }
+        .message strong {display:block; margin-bottom:6px; font-size:1.1em}
+        .cocoa strong {color:var(--gold)}
         .error {
             background: #41282d;
             border: 1px solid #86535a;
@@ -281,7 +288,7 @@
         &larr; Back to staging map
     </a>
 
-    <h1>Share a Display</h1><div class="notice">STAGING TEST ONLY • Build 25E</div>
+    <h1>Share a Display</h1><div class="notice">STAGING TEST ONLY • Build 25F</div>
 
     <p class="intro">
         Found a wonderful Christmas light display?
@@ -593,12 +600,32 @@ const MerryBrightAPI = (() => {
 <script>
 
     function submissionMessage25(error, method) {
-        const hint = method === "ADDRESS" &&
-            ["ADDRESS_UNMATCHED", "LOOKUP_UNAVAILABLE"].includes(error.code);
-        const text = error.name === "AbortError"
-            ? "The request timed out. Check the map before submitting again."
-            : error.message || "Unable to confirm your submission. Please try again later.";
-        return hint ? text + "\nYou can also choose Place a pin on the map. Your display details will be kept." : text;
+        const hint = method === "ADDRESS"
+            ? "\nYou can also choose Place a pin on the map. We’ll keep your display details."
+            : "";
+        switch (error.code) {
+            case "SUBMISSION_LIMIT":
+                return "☕ Our elves need a cocoa break!\nThanks for helping us spread Christmas cheer! Merry & Bright runs on Christmas magic and a very modest North Pole budget. To keep it free for everyone, we limit submissions each hour. Please try again a little later.";
+            case "ADDRESS_UNMATCHED":
+                return "📬 Santa needs a little help finding this one.\nWe couldn’t match the address. Please double-check the street and ZIP code." + hint;
+            case "LOOKUP_UNAVAILABLE":
+                return "🗺️ Santa’s map is taking a snow day.\nAddress lookup is temporarily unavailable. Please try again in a few minutes." + hint;
+            case "ADDRESS_INVALID":
+                return "📬 One more detail for Santa’s list!\nPlease enter the house number, street name and five-digit ZIP code.";
+            case "BUSY":
+                return "🎁 It’s a busy night at the workshop!\nPlease give the elves a moment, then try again.";
+            case "CLOSED":
+                return "🎄 Thanks for thinking of us!\nWe’re taking a break from new display submissions right now.";
+            case "OUTSIDE_COVERAGE":
+                return "🛷 That’s a little beyond our sleigh route.\nThis display is outside our coverage area. If the location looks right, there’s nothing else you need to do.";
+        }
+        if (error.name === "AbortError") {
+            return "❄️ We’re still waiting for word from the North Pole.\nThe request timed out. Please check the map before submitting again in case your display made it through.";
+        }
+        if (error.message === "Merry & Bright is temporarily unavailable.") {
+            return "🔧 The elves are checking the lights.\nMerry & Bright is down for maintenance. Please check back soon.";
+        }
+        return "🎄 We hit a little snag in the lights.\nWe couldn’t confirm your submission. Please check the map before trying again. Thanks for your patience!";
     }
 
     const form =
@@ -636,7 +663,7 @@ const MerryBrightAPI = (() => {
         else marker.setLatLng(selected);
         const valid=inCoverage(selected);
         pinConfirmed.disabled=!valid;
-        pinStatus.textContent=valid?`Selected: ${selected.lat.toFixed(6)}, ${selected.lng.toFixed(6)}`:"Outside our coverage area. Choose another location.";
+        pinStatus.textContent=valid?`Selected: ${selected.lat.toFixed(6)}, ${selected.lng.toFixed(6)}`:"That pin is beyond our sleigh route. Please check the location.";
     }
     function updateMethod() {
         const pin=method()==="PIN";
@@ -646,7 +673,7 @@ const MerryBrightAPI = (() => {
         street.disabled=zip.disabled=pin;
         pinConfirmed.required=pin;
         if(pin) {
-            if(!window.L) {pinStatus.textContent="Map unavailable. Please use an address or reload.";return;}
+            if(!window.L) {pinStatus.textContent="Santa’s map didn’t load. Please refresh or enter an address.";return;}
             if(!map) {
                 map=L.map("pinMap").setView(center,12);
                 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
@@ -658,8 +685,29 @@ const MerryBrightAPI = (() => {
     }
     form.querySelectorAll('input[name="locationMethod"]').forEach(el=>el.addEventListener("change",updateMethod));
     document.getElementById("locate").addEventListener("click",()=>{
-        if(!map || !navigator.geolocation) {pinStatus.textContent="Location unavailable. Tap the map instead.";return;}
-        navigator.geolocation.getCurrentPosition(p=>{if(method()!=="PIN" || submitting)return;const point=[p.coords.latitude,p.coords.longitude];map.setView(point,17);selectPin(point);},()=>{pinStatus.textContent="Unable to get your location. Tap the map instead.";},{enableHighAccuracy:true,timeout:10000});
+        if(!map || !navigator.geolocation) {pinStatus.textContent="We couldn’t find you. Tap the map to place your pin.";return;}
+        navigator.geolocation.getCurrentPosition(p=>{if(method()!=="PIN" || submitting)return;const point=[p.coords.latitude,p.coords.longitude];map.setView(point,17);selectPin(point);},()=>{pinStatus.textContent="We couldn’t find you. Tap the map to place your pin.";},{enableHighAccuracy:true,timeout:10000});
+    });
+
+    form.addEventListener("invalid", function(event) {
+        const field = event.target;
+        field.setCustomValidity("");
+        const hints = {
+            street: "Where are the lights? Please enter the house number and street.",
+            zip: "Help Santa find the right neighborhood with a five-digit ZIP code.",
+            radio: "Let’s tune in! Enter an FM frequency like 88.5 or leave it blank.",
+            confirmed: "One last check! Please confirm the display is visible to the public.",
+            pinConfirmed: "Is the pin in the right spot? Please check the box to confirm."
+        };
+        if (!field.validity.valid && hints[field.id]) field.setCustomValidity(hints[field.id]);
+    }, true);
+    function clearHint(event) {
+        if (event.target.setCustomValidity) event.target.setCustomValidity("");
+    }
+    form.addEventListener("input", clearHint);
+    form.addEventListener("change", clearHint);
+    form.addEventListener("reset", () => {
+        form.querySelectorAll("input").forEach(field => field.setCustomValidity(""));
     });
 
     function updateRadioField() {
@@ -669,6 +717,7 @@ const MerryBrightAPI = (() => {
 
         if (!music.checked) {
             radio.value = "";
+            radio.setCustomValidity("");
         }
     }
 
@@ -677,13 +726,19 @@ const MerryBrightAPI = (() => {
         updateRadioField
     );
 
-    function showMessage(text, success) {
-
-        message.textContent = text;
+    function showMessage(text, success, code) {
+        const split = text.indexOf("\n");
+        if (!success && split > 0) {
+            const title = document.createElement("strong");
+            title.textContent = text.slice(0, split);
+            message.replaceChildren(title, document.createTextNode(text.slice(split + 1)));
+        } else {
+            message.textContent = text;
+        }
 
         message.className = success
             ? "message success"
-            : "message error";
+            : code === "SUBMISSION_LIMIT" ? "message cocoa" : "message error";
 
         message.hidden = false;
         message.focus();
@@ -699,9 +754,7 @@ const MerryBrightAPI = (() => {
             if (status.maintenance) {
 
                 availability.textContent =
-                    "Merry & Bright is currently " +
-                    "undergoing maintenance. " +
-                    "Please check back soon.";
+                    "🔧 The elves are checking the lights. Merry & Bright is down for maintenance. Please check back soon.";
 
                 return;
             }
@@ -709,8 +762,7 @@ const MerryBrightAPI = (() => {
             if (!status.seasonOpen) {
 
                 availability.textContent =
-                    "Merry & Bright is currently " +
-                    "closed for the season.";
+                    "🎄 We’ve packed up the lights for the season. Thanks for spreading the cheer. See you next Christmas!";
 
                 return;
             }
@@ -724,8 +776,7 @@ const MerryBrightAPI = (() => {
         } catch (error) {
 
             availability.textContent =
-                "Unable to connect to Merry & Bright. " +
-                "Please refresh and try again.";
+                "❄️ We couldn’t reach the workshop. Please check your connection and refresh the page.";
         }
     }
 
@@ -779,11 +830,11 @@ const MerryBrightAPI = (() => {
 
             if (payload.locationMethod === "PIN") {
                 if (!selected || !inCoverage(selected) || !pinConfirmed.checked) {
-                    showMessage("Choose and confirm a pin within our coverage area.", false); return;
+                    showMessage("Help Santa find the lights! Place a pin inside the coverage circle and confirm its location.", false); return;
                 }
                 Object.assign(payload,{lat:selected.lat,lng:selected.lng,pinConfirmed:true});
             } else if (!payload.street || !payload.zip) {
-                showMessage("Please enter a street address and ZIP code.",false);return;
+                showMessage("One more detail for Santa’s list! Please enter the street address and ZIP code.",false);return;
             }
 
             if (payload.radioFrequency) {
@@ -802,8 +853,7 @@ const MerryBrightAPI = (() => {
                 ) {
 
                     showMessage(
-                        "Please enter a valid FM " +
-                        "frequency, such as 88.5.",
+                        "🎵 Let’s tune in to the show!\nEnter a valid FM frequency, such as 88.5, or leave it blank.",
                         false
                     );
 
@@ -841,7 +891,7 @@ const MerryBrightAPI = (() => {
 
             } catch (error) {
 
-                showMessage(submissionMessage25(error, payload.locationMethod), false);
+                showMessage(submissionMessage25(error, payload.locationMethod), false, error.code);
 
             } finally {
 
