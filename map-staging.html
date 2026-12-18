@@ -233,7 +233,8 @@
         }
 
         .display-card {
-            display: flex;
+            display: grid;
+            grid-template-columns: 32px minmax(0, 1fr) auto auto;
             align-items: center;
             gap: 12px;
             padding: 14px;
@@ -242,7 +243,8 @@
             margin-bottom: 10px;
         }
 
-        .display-card.visited {
+        .display-card.visited .display-info,
+        .display-card.visited .display-icon {
             opacity: 0.65;
         }
 
@@ -268,6 +270,65 @@
         .display-card button {
             padding: 9px 12px;
             font-size: 12px;
+            min-height: 44px;
+        }
+
+        .display-actions {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .display-actions button {
+            flex: 1;
+            min-width: 0;
+            margin-top: 0;
+        }
+
+        .display-card .quick-cheer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            min-width: 65px;
+            padding: 7px 8px;
+            background: transparent;
+            border-color: #516573;
+            color: var(--snow);
+        }
+
+        .quick-cheer .cheer-tally {
+            color: var(--gold);
+            font-size: 16px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .display-card .quick-cheer.given {
+            background: var(--evergreen);
+            border-color: #527566;
+            opacity: 1;
+        }
+
+        .cheer-card-message {
+            grid-column: 1 / -1;
+            color: var(--gold);
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 640px) {
+            .display-card {
+                grid-template-columns: 32px minmax(0, 1fr) auto;
+                gap: 9px;
+                padding: 12px;
+            }
+            .display-actions {
+                grid-column: 1 / -1;
+            }
+            .display-actions button {
+                flex-basis: 0;
+            }
         }
 
         .mb-marker {filter:drop-shadow(0 2px 3px #0006)}
@@ -276,7 +337,7 @@
         .pin-help summary {color:var(--gold);cursor:pointer;padding:8px 0}
         #pin-key {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px}
         #pin-key span {display:flex;align-items:center;gap:7px}
-        .popup-title,.display-name {overflow-wrap:anywhere}
+        .popup-title,.display-name,.display-details {overflow-wrap:anywhere}
         .display-info {min-width:0}
         .popup-details:empty,.display-details:empty {display:none}
         .leaflet-popup-content-wrapper,
@@ -412,7 +473,7 @@
 .route-confirmation h3 { font: bold 16px Georgia,serif; color:var(--gold); margin:0 0 8px; }
 .route-confirmation p { margin:5px 0 9px; }
 .route-confirmation [aria-disabled="true"] { pointer-events:none; }
-@media(max-width:480px){ .display-card { flex-wrap:wrap; } .route-panel { margin: 12px 14px; } }
+@media(max-width:480px){ .route-panel { margin: 12px 14px; } }
 </style>
 </head>
 
@@ -432,7 +493,7 @@
         </p>
     </section>
 
-    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 25D</div>
+    <div class="test-notice">STAGING TEST ONLY — synthetic displays, not a public lights guide. • Build 26A</div>
     <div class="toolbar">
         <button id="find-me">📍 Find Me</button>
         <button id="nearest">🎄 Nearest Unvisited</button>
@@ -593,6 +654,8 @@ const MerryBrightAPI = (() => {
         let loaded = false;
         let loading = false;
         let pending = new Set();
+        const cheerInFlight = new Set();
+        const cheerErrors = new Map();
         const ADVENTURE_PAGE_SIZE = 10;
         let adventureListLimit = ADVENTURE_PAGE_SIZE;
         let adventureListUnvisited = false;
@@ -634,6 +697,7 @@ const MerryBrightAPI = (() => {
         async function loadDisplays() {
             if (loading || pending.size) return;
             loading = true;
+            cheerErrors.clear();
             adventureListLimit = ADVENTURE_PAGE_SIZE;
             surprisePending = null;
             routeConfirmation = null;
@@ -660,6 +724,8 @@ const MerryBrightAPI = (() => {
                     savedAdventureSignature = null;
                     routeSeason = String(status.season);
                 }
+                const miles = Number(status.radiusMiles);
+                if (Number.isFinite(miles) && miles > 0) coverage.setRadius(miles * 1609.344);
                 STORAGE_KEY = "merryBrightStagingVisited_" + status.season;
                 CHEER_KEY = "merryBrightStagingCheered_" + status.season;
                 visited = readSet(STORAGE_KEY);
@@ -1568,7 +1634,35 @@ const MerryBrightAPI = (() => {
                     document.getElementById("map").scrollIntoView({block:"center"});
                 });
 
-                card.append(icon,info,button,routeButton(display));
+                const actions = document.createElement("div");
+                actions.className = "display-actions";
+                actions.append(button,routeButton(display));
+
+                const quickCheer = document.createElement("button");
+                const given = cheered.has(display.id);
+                const sending = cheerInFlight.has(display.id);
+                quickCheer.className = "quick-cheer" + (given ? " given" : "");
+                quickCheer.disabled = !loaded || given || pending.has(display.id);
+                quickCheer.setAttribute("aria-label", (given ? "Cheer already given" : "Give Christmas cheer") +
+                    " for " + display.name + ". " + display.cheerCount + " cheers.");
+                quickCheer.setAttribute("aria-busy", String(sending));
+
+                const tally = document.createElement("span");
+                tally.className = "cheer-tally";
+                tally.textContent = (given ? "❤️ " : "♡ ") + display.cheerCount;
+                const label = document.createElement("span");
+                label.textContent = sending ? "Sending…" : given ? "Cheered" : "Cheer";
+                quickCheer.append(tally,label);
+                quickCheer.addEventListener("click", () => giveCheer(display.id,false));
+                card.append(icon,info,quickCheer,actions);
+
+                if (cheerErrors.has(display.id)) {
+                    const feedback = document.createElement("div");
+                    feedback.className = "cheer-card-message";
+                    feedback.setAttribute("role","status");
+                    feedback.textContent = cheerErrors.get(display.id);
+                    card.appendChild(feedback);
+                }
                 list.appendChild(card);
             });
 
@@ -1615,23 +1709,33 @@ const MerryBrightAPI = (() => {
             if (marker) marker.openPopup();
         }
 
-        async function giveCheer(id) {
+        async function giveCheer(id, keepPopup=true) {
             if (!loaded || pending.has(id) || cheered.has(id)) return;
             const display = displays.find(d => d.id === id);
             if (!display) return;
             pending.add(id);
-            reopen(id);
+            cheerInFlight.add(id);
+            cheerErrors.delete(id);
+            const draw = () => keepPopup ? reopen(id) : renderDisplays();
+            draw();
             try {
                 const result = await MerryBrightAPI.cheerDisplay(id);
-                display.cheerCount = result.count;
+                const count = Number(result.count);
+                if (!Number.isInteger(count) || count < 0 || result.count == null || result.count === "") {
+                    throw new Error("Unable to confirm the cheer count. Please try again.");
+                }
+                display.cheerCount = count;
                 cheered.add(id);
                 saveCheers();
                 setStatus(result.message || "Thank you for spreading Christmas cheer!");
             } catch (error) {
-                setStatus("Cheer not confirmed: " + error.message);
+                const feedback = "Cheer not confirmed: " + (error.message || "Please try again.");
+                cheerErrors.set(id,feedback);
+                setStatus(feedback);
             } finally {
                 pending.delete(id);
-                reopen(id);
+                cheerInFlight.delete(id);
+                draw();
             }
         }
 
