@@ -281,7 +281,7 @@
         &larr; Back to staging map
     </a>
 
-    <h1>Share a Display</h1><div class="notice">STAGING TEST ONLY • Build 25D</div>
+    <h1>Share a Display</h1><div class="notice">STAGING TEST ONLY • Build 25E</div>
 
     <p class="intro">
         Found a wonderful Christmas light display?
@@ -578,7 +578,11 @@ const MerryBrightAPI = (() => {
      const response = await fetch(payload?url:url+"?action="+action,options);
      if(!response.ok) throw new Error("Server returned "+response.status);
      const result = await response.json();
-     if(!result.success) throw new Error(result.message||"Request unsuccessful.");
+     if(!result.success) {
+       const error = new Error(result.message || "Request unsuccessful.");
+       error.code = result.code;
+       throw error;
+     }
      return result;
    } finally {clearTimeout(timer);}
  }
@@ -587,6 +591,15 @@ const MerryBrightAPI = (() => {
 </script>
 
 <script>
+
+    function submissionMessage25(error, method) {
+        const hint = method === "ADDRESS" &&
+            ["ADDRESS_UNMATCHED", "LOOKUP_UNAVAILABLE"].includes(error.code);
+        const text = error.name === "AbortError"
+            ? "The request timed out. Check the map before submitting again."
+            : error.message || "Unable to confirm your submission. Please try again later.";
+        return hint ? text + "\nYou can also choose Place a pin on the map. Your display details will be kept." : text;
+    }
 
     const form =
         document.getElementById("displayForm");
@@ -828,11 +841,7 @@ const MerryBrightAPI = (() => {
 
             } catch (error) {
 
-                showMessage(
-                    (error.message || "Unable to confirm your submission. Please try again later.") +
-                    (payload.locationMethod === "ADDRESS" ? "\nIf the address cannot be located, select Place a pin on the map. Your details will be retained." : ""),
-                    false
-                );
+                showMessage(submissionMessage25(error, payload.locationMethod), false);
 
             } finally {
 
