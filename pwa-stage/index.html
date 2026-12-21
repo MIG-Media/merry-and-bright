@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101e2b">
+    <meta name="description" content="Discover Christmas lights in Zanesville and surrounding communities. A free community project by MiG Media.">
+    <title>Merry &amp; Bright</title>
+
+    <style>
+        :root {
+            --midnight: #101e2b;
+            --evergreen: #254b3e;
+            --gold: #d9bd83;
+            --snow: #f5ecd9;
+            --frost: #b8c8d3;
+            --border: #354653;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(
+                ellipse at top,
+                #203748 0%,
+                var(--midnight) 65%
+            );
+            color: var(--snow);
+            font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.6;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 760px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            font-family: Georgia, serif;
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        .snowflake {
+            color: var(--gold);
+            margin-right: 8px;
+        }
+
+        .season {
+            color: var(--frost);
+            font-size: 13px;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 42px 0 32px;
+        }
+
+
+        h1 {
+            font-family: Georgia, serif;
+            font-size: clamp(40px, 9vw, 68px);
+            font-weight: normal;
+            line-height: 1.2;
+            margin: 0 0 12px;
+        }
+
+        .tagline {
+            color: var(--gold);
+            font-size: 18px;
+            margin: 0 0 8px;
+        }
+
+        .location {
+            color: var(--frost);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: grid;
+            gap: 14px;
+        }
+
+        .action {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            width: 100%;
+            padding: 22px;
+            border: 1px solid #516573;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.025);
+            color: var(--snow);
+            text-align: left;
+            font: inherit;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .action.primary {
+            background: var(--evergreen);
+            border-color: #527566;
+        }
+
+        .action:hover {
+            background: #304d48;
+            border-color: var(--gold);
+        }
+
+        .action:focus-visible {
+            outline: 3px solid var(--gold);
+            outline-offset: 4px;
+        }
+
+        .action-icon {
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .action-content {
+            flex: 1;
+        }
+
+        .action-title {
+            display: block;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        .action-description {
+            display: block;
+            color: var(--frost);
+            font-size: 14px;
+            margin-top: 3px;
+        }
+
+        .arrow {
+            color: var(--gold);
+            font-size: 25px;
+        }
+
+        .community {
+            margin-top: 36px;
+            padding: 26px 0;
+            text-align: center;
+            border-top: 1px solid var(--border);
+        }
+
+        .community h2 {
+            font-family: Georgia, serif;
+            font-weight: normal;
+            font-size: 24px;
+            margin: 0 0 24px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .stat {
+            padding: 15px 4px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.035);
+        }
+
+        .stat-icon {
+            font-size: 24px;
+        }
+
+        .stat-number {
+            display: block;
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--gold);
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--frost);
+        }
+
+        .community-message {
+            font-family: Georgia, serif;
+            font-style: italic;
+            color: var(--frost);
+            font-size: 14px;
+            margin-top: 24px;
+        }
+
+        .notice {
+            padding: 16px;
+            margin-top: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--frost);
+            text-align: center;
+            font-size: 14px;
+        }
+
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 24px 0 10px;
+            text-align: center;
+            color: var(--frost);
+            font-size: 12px;
+        }
+
+        .credit {
+            color: var(--gold);
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 18px;
+            }
+
+            .hero {
+                padding: 32px 0 24px;
+            }
+
+            .action {
+                padding: 18px 14px;
+                gap: 12px;
+            }
+
+            .action-title {
+                font-size: 17px;
+            }
+
+            .action-description {
+                font-size: 13px;
+            }
+
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                transition: none !important;
+            }
+        }
+        /* Classic string of Christmas lights. Decorative, no scripts. */
+        .hero .lights {
+            --wire-drop: clamp(17px, 4.7vw, 34px);
+            --bulb-height: clamp(17px, 4.4vw, 34px);
+            position: relative;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            gap: 0;
+            width: 100%;
+            height: calc(var(--wire-drop) + var(--bulb-height) + 9px);
+            margin: -14px auto 20px;
+            pointer-events: none;
+        }
+
+        /* Two draped cords, meeting at the center. */
+        .hero .lights::before,
+        .hero .lights::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: var(--wire-drop);
+            border-bottom: 3px solid #58734e;
+            border-radius: 0 0 50% 50% / 0 0 100% 100%;
+            opacity: .8;
+        }
+
+        .hero .lights::before { left: 0; }
+        .hero .lights::after { right: 0; }
+
+        .hero .lights > span {
+            --bulb: #ef6668;
+            --sag: .44;
+            --lean: 0deg;
+            position: relative;
+            z-index: 1;
+            display: block;
+            flex: 0 0 auto;
+            width: clamp(8px, 2.5vw, 20px);
+            height: var(--bulb-height);
+            margin-top: calc(var(--sag) * var(--wire-drop) + 3px);
+            border-radius: 52% 52% 47% 47%;
+            background: var(--bulb);
+            background: radial-gradient(ellipse at 35% 30%,
+                color-mix(in srgb, var(--bulb), white 20%) 0%,
+                var(--bulb) 72%,
+                color-mix(in srgb, var(--bulb), #101e2b 18%) 100%);
+            box-shadow: 0 0 6px var(--bulb),
+                0 0 14px color-mix(in srgb, var(--bulb) 55%, transparent);
+            transform: rotate(var(--lean));
+            transform-origin: 50% 0;
+            animation: merryBulbGlow 5.6s ease-in-out infinite;
+        }
+
+        /* A small socket and a painted glass highlight. */
+        .hero .lights > span::before {
+            content: "";
+            position: absolute;
+            left: 22%;
+            top: -5px;
+            width: 56%;
+            height: 6px;
+            border-radius: 2px 2px 0 0;
+            background: #46634b;
+        }
+
+        .hero .lights > span::after {
+            content: "";
+            position: absolute;
+            left: 22%;
+            top: 13%;
+            width: 25%;
+            height: 35%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .55);
+        }
+
+        /* Classic red, green, gold, blue and orange bulbs. */
+        .hero .lights > span:nth-child(5n+1) {
+            --bulb: #f16c71;
+            animation-delay: -.4s;
+        }
+        .hero .lights > span:nth-child(5n+2) {
+            --bulb: #70d48e;
+            animation-delay: -1.8s;
+        }
+        .hero .lights > span:nth-child(5n+3) {
+            --bulb: #ffdb76;
+            animation-delay: -3.2s;
+        }
+        .hero .lights > span:nth-child(5n+4) {
+            --bulb: #85b8ff;
+            animation-delay: -4.4s;
+        }
+        .hero .lights > span:nth-child(5n+5) {
+            --bulb: #ffa95e;
+            animation-delay: -2.6s;
+        }
+
+        /* Follow the cord's two curved swags. */
+        .hero .lights > span:nth-child(10n+1) { --sag: .44; --lean: -8deg; }
+        .hero .lights > span:nth-child(10n+2) { --sag: .71; --lean: -6deg; }
+        .hero .lights > span:nth-child(10n+3) { --sag: .87; --lean: -4deg; }
+        .hero .lights > span:nth-child(10n+4) { --sag: .95; --lean: -2deg; }
+        .hero .lights > span:nth-child(10n+5) { --sag: .995; --lean: 0deg; }
+        .hero .lights > span:nth-child(10n+6) { --sag: .995; --lean: 0deg; }
+        .hero .lights > span:nth-child(10n+7) { --sag: .95; --lean: 2deg; }
+        .hero .lights > span:nth-child(10n+8) { --sag: .87; --lean: 4deg; }
+        .hero .lights > span:nth-child(10n+9) { --sag: .71; --lean: 6deg; }
+        .hero .lights > span:nth-child(10n+10) { --sag: .44; --lean: 8deg; }
+
+        /* An understated glow, rather than flashing or changing colors. */
+        @keyframes merryBulbGlow {
+            0%, 100% { filter: brightness(.93); }
+            50% { filter: brightness(1.12); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .hero .lights > span { animation: none; }
+        }
+
+    </style>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-180.png">
+</head>
+
+<body>
+    <div class="container">
+<p style="text-align:center;border:1px solid #d9bd83;padding:8px;color:#d9bd83">STAGING ONLY — simulated homepage; sample counters, no database connection.</p>
+
+        <header>
+            <div class="brand">
+                <span class="snowflake">❄</span>
+                Merry &amp; Bright
+            </div>
+            <div class="season" id="season">Christmas</div>
+        </header>
+
+        <main>
+            <section class="hero">
+                <div class="lights" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+
+                <h1>Merry &amp; Bright</h1>
+
+                <p class="tagline">
+                    Discover the Christmas magic around you.
+                </p>
+
+                <p class="location">
+                    Zanesville &amp; surrounding communities
+                </p>
+            </section>
+
+            <section class="actions" aria-label="Explore Merry and Bright">
+
+                <button class="action primary"
+                    onclick="comingSoon('Explore the Lights (staging only)')">
+                    <span class="action-icon" aria-hidden="true">🗺️</span>
+                    <span class="action-content">
+                        <span class="action-title">
+                            Explore the Lights
+                        </span>
+                        <span class="action-description">
+                            Find your next Christmas adventure.
+                        </span>
+                    </span>
+                    <span class="arrow" aria-hidden="true">›</span>
+                </button>
+
+                <button class="action"
+                    onclick="comingSoon('Christmas From Home')">
+                    <span class="action-icon" aria-hidden="true">❄️</span>
+                    <span class="action-content">
+                        <span class="action-title">
+                            Christmas From Home
+                        </span>
+                        <span class="action-description">
+                            Enjoy the magic from wherever you are.
+                        </span>
+                    </span>
+                    <span class="arrow" aria-hidden="true">›</span>
+                </button>
+
+                <button class="action"
+                    onclick="comingSoon('Share a Display (staging only)')">
+                    <span class="action-icon" aria-hidden="true">📍</span>
+                    <span class="action-content">
+                        <span class="action-title">
+                            Share a Display
+                        </span>
+                        <span class="action-description">
+                            Help make our community a little brighter.
+                        </span>
+                    </span>
+                    <span class="arrow" aria-hidden="true">›</span>
+                </button>
+
+            </section>
+
+            <div id="message" class="notice"
+                role="status" aria-live="polite">
+                Coming soon! We're getting ready to spread
+                some Christmas cheer.
+            </div>
+
+            <section class="community">
+                <h2>Together, we shine brighter.</h2>
+
+                <div class="stats">
+
+                    <div class="stat">
+                        <div class="stat-icon" aria-hidden="true">🎄</div>
+                        <span class="stat-number" id="display-count">—</span>
+                        <span class="stat-label">Displays</span>
+                    </div>
+
+                    <div class="stat">
+                        <div class="stat-icon" aria-hidden="true">❤️</div>
+                        <span class="stat-number" id="cheer-count">—</span>
+                        <span class="stat-label">Christmas Cheers</span>
+                    </div>
+
+                    <div class="stat">
+                        <div class="stat-icon" aria-hidden="true">🚗</div>
+                        <span class="stat-number" id="visit-count">—</span>
+                        <span class="stat-label">Visits</span>
+                    </div>
+
+                </div>
+
+                <p class="community-message">
+                    Big or small, every light makes our
+                    community a little brighter.
+                </p>
+            </section>
+        </main>
+
+        <footer>
+            <p>
+                A free community project by
+                <a class="credit"    href="https://www.facebook.com/profile.php?id=61593930583553"    target="_blank"    rel="noopener noreferrer">MiG Media</a>
+            </p>
+            <p>
+                Community-driven. Family-friendly. Always free.
+            </p>
+        </footer>
+
+    </div>
+
+    
+<script>const MerryBrightAPI={getStatus:async()=>({season:2026,seasonOpen:true,maintenance:false}),getStats:async()=>({displays:24,cheers:12,visits:8})};</script>
+
+<script>
+
+    const message =
+        document.getElementById("message");
+
+    function comingSoon(feature) {
+
+        message.hidden = false;
+
+        message.textContent =
+            feature + " is coming soon! " +
+            "Check back as we get ready for Christmas.";
+    }
+
+    function updateCounter(id, value) {
+
+        const number = Number(value);
+
+        document.getElementById(id).textContent =
+            Number.isFinite(number) && number >= 0
+                ? number.toLocaleString("en-US")
+                : "—";
+    }
+
+    async function loadHomepage() {
+
+        message.hidden = false;
+
+        message.textContent =
+            "Connecting to Merry & Bright...";
+
+        try {
+
+            const status =
+                await MerryBrightAPI.getStatus();
+
+            document.getElementById("season")
+                .textContent =
+                    "Christmas " + status.season;
+
+            if (status.maintenance) {
+
+                message.textContent =
+                    "We're getting ready to spread " +
+                    "some Christmas cheer! " +
+                    "Please check back soon.";
+
+                return;
+            }
+
+            if (!status.seasonOpen) {
+
+                message.textContent =
+                    "Thank you for celebrating with us! " +
+                    "We'll see you next Christmas season.";
+
+                return;
+            }
+
+            const stats =
+                await MerryBrightAPI.getStats();
+
+            updateCounter(
+                "display-count",
+                stats.displays
+            );
+
+            updateCounter(
+                "cheer-count",
+                stats.cheers
+            );
+
+            updateCounter(
+                "visit-count",
+                stats.visits
+            );
+
+            message.hidden = true;
+
+        } catch (error) {
+
+            message.hidden = false;
+
+            message.textContent =
+                "Merry & Bright is temporarily " +
+                "unavailable. Please check back soon.";
+        }
+    }
+
+    loadHomepage();
+
+</script>
+
+<script src="install.js?v=31" data-stage="true"></script>
+</body>
+</html>
