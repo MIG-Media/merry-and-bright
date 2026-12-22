@@ -96,10 +96,10 @@ const MerryBrightSeason = (() => {
       @font-face{font-family:"Merry Bright Seasonal";src:url("season-font.woff?v=32c") format("woff");font-weight:700;font-style:italic;font-display:swap}
       .mb-season-control[hidden], .mb-season-return[hidden] {display:none!important}
       .mb-season-return{margin:18px auto 0;max-width:520px;padding:15px 12px;border-top:1px solid #354653;text-align:center;color:#f5ecd9}
-      .mb-season-number{font:italic 700 clamp(56px,12vw,78px)/1.05 "Merry Bright Seasonal",Georgia,serif;color:#e8c98e;font-variant-numeric:tabular-nums;text-shadow:0 2px 16px #d9bd8322}
+      .mb-season-number{font:italic 700 clamp(56px,12vw,78px)/1.05 "Merry Bright Seasonal",Georgia,serif;color:#e8c98e;font-variant-numeric:lining-nums tabular-nums;text-shadow:0 2px 16px #d9bd8322}
       .mb-season-label{font:italic 700 clamp(25px,5.5vw,32px)/1.15 "Merry Bright Seasonal",Georgia,serif;margin:5px 0;color:#f0d7a5}
       .mb-season-date,.mb-season-note{font-size:13px;color:#b8c8d3;margin:7px 0}
-      .hero .tagline.mb-season-greeting{font:italic 700 clamp(28px,6.2vw,39px)/1.16 "Merry Bright Seasonal",Georgia,serif;color:#f0d7a5;text-shadow:0 2px 14px #d9bd8322;max-width:650px;margin-left:auto;margin-right:auto}
+      .hero .tagline.mb-season-greeting{font:italic 700 clamp(28px,6.2vw,39px)/1.16 "Merry Bright Seasonal",Georgia,serif;color:#f0d7a5;font-variant-numeric:lining-nums;text-shadow:0 2px 14px #d9bd8322;max-width:650px;margin-left:auto;margin-right:auto}
     `;
     document.head.appendChild(style);
     const panel = document.createElement("div"); panel.className="mb-season-return";panel.hidden=true;
