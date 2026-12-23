@@ -542,6 +542,8 @@
     
 <script src="api.js"></script>
 
+<script src="season.js?v=32d"></script>
+    
 <script>
 
     const message =
@@ -631,7 +633,7 @@
         }
     }
 
-    loadHomepage();
+    if (typeof MerryBrightSeason !== "undefined") {     try {         MerryBrightSeason.start();     } catch (error) {         loadHomepage();     } } else {     loadHomepage(); }
 
 </script>
     
@@ -641,5 +643,3 @@
 </body>
 </html>
 
-</body>
-</html>
