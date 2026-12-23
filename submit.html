@@ -748,7 +748,7 @@
                 return;
             }
 
-            if (!status.seasonOpen) {
+            if (!(status.submissionsOpen ?? status.seasonOpen)) {
 
                 availability.textContent =
                     "🎄 We’ve packed up the lights for the season. Thanks for spreading the cheer. See you next Christmas!";
